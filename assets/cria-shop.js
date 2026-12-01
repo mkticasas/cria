@@ -3,8 +3,9 @@
    Para ligar de verdade, preencha CRIA_CONFIG abaixo. */
 (function(){
 const CRIA_CONFIG={
-  supabaseUrl:"",        // ex.: https://xxxx.supabase.co
-  supabaseAnonKey:"",    // chave pública (anon) do projeto
+  supabaseUrl:"https://tiinizmxqagupvdofkqh.supabase.co",
+  supabaseAnonKey:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRpaW5pem14cWFndXB2ZG9ma3FoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMzM1MTYsImV4cCI6MjExMTcwOTUxNn0.bsQHz_SXj3DnNnuETQXZH-trArmAKAC_9nQ4vpZG-No",
+  testeSemPagamento:true, // enquanto a InfinitePay não estiver ligada: pedidos vão pro painel, nada é cobrado
   googleLogin:false      // true depois de ativar o Google no Supabase Auth
 };
 const DEMO=!(CRIA_CONFIG.supabaseUrl&&CRIA_CONFIG.supabaseAnonKey);
@@ -160,7 +161,7 @@ window.addEventListener("hashchange",rota);
 
 /* ---------- render ---------- */
 const topoPg=(titulo)=>`<div class="cs-top"><a class="cs-logo" href="#" data-cs-fechar aria-label="Voltar para a loja">cria.</a><strong style="font-size:13px;color:#666">${esc(titulo)}</strong><button class="cs-x" type="button" data-cs-fechar aria-label="Fechar">×</button></div>`;
-const demoAviso=()=>DEMO?`<div class="cs-demo"><b>Modo demonstração.</b> Nada é cobrado e os dados ficam só neste navegador. Vira compra de verdade quando o pagamento for ligado.</div>`:"";
+const demoAviso=()=>DEMO?`<div class="cs-demo"><b>Modo demonstração.</b> Nada é cobrado e os dados ficam só neste navegador. Vira compra de verdade quando o pagamento for ligado.</div>`:CRIA_CONFIG.testeSemPagamento?`<div class="cs-demo"><b>Loja em teste.</b> O pedido é registrado, mas nenhum pagamento é cobrado ainda.</div>`:"";
 const itemHtml=(i,idx,edit)=>{const p=byId(i.id);if(!p)return"";return `<div class="cs-it"><img src="${esc(img((p.fotos[1]||p.fotos[0])))}" alt=""><div><h4>${esc(p.nome)}</h4><small>Tamanho ${esc(i.t)}${edit?"":` · ${i.q}x`}</small>${edit?`<div><span class="cs-qt"><button type="button" data-cs-q="-1" data-i="${idx}" aria-label="Diminuir">−</button><span>${i.q}</span><button type="button" data-cs-q="1" data-i="${idx}" aria-label="Aumentar">+</button></span><button class="cs-rm" type="button" data-cs-rm="${idx}">Remover</button></div>`:""}</div><strong style="white-space:nowrap;font-size:14px">${brl(Math.round(p.preco*100)*i.q)}</strong></div>`};
 
 const renderSacola=()=>{
@@ -264,7 +265,9 @@ const pagar=async f=>{
     abrir("obrigado",String(num));return}
   try{
     const {data,error}=await sb.functions.invoke("criar-pagamento",{body:corpo});
-    if(error||!data?.url)throw new Error(data?.erro||"Não foi possível gerar o pagamento.");
+    if(!error&&data?.teste){cart=[];salvarCart();checkoutData={};st.set("cria_checkout",{});st.set("cria_ultimo_pedido",data.pedido);abrir("obrigado",data.pedido);return}
+    if(error){let m="";try{m=(await error.context.json()).erro}catch(_){}throw new Error(m||"Não foi possível gerar o pagamento.")}
+    if(!data?.url)throw new Error(data?.erro||"Não foi possível gerar o pagamento.");
     st.set("cria_ultimo_pedido",data.pedido);location.href=data.url;
   }catch(e){err.textContent=e.message+" Tente de novo ou chame no WhatsApp.";btn.disabled=false;btn.textContent="Tentar novamente"}
 };
@@ -280,7 +283,7 @@ const renderObrigado=async()=>{
    <div class="cs-ok" style="margin:0 auto 16px" aria-hidden="true">${pago?"✓":"…"}</div>
    <h1 class="cs-h1">${pago?"Pedido confirmado":"Pedido recebido"}</h1>
    ${ped?`<p>Pedido <b>nº ${esc(ped.numero)}</b>${ped.total?` · ${brl(ped.total)}`:""}</p>`:""}
-   <p>${pago?"Pagamento aprovado. Você recebe a confirmação no e-mail e avisamos no WhatsApp quando a peça for enviada.":"Estamos aguardando a confirmação do pagamento. Esta página atualiza sozinha."}</p>
+   <p>${pago?"Pagamento aprovado. Você recebe a confirmação no e-mail e avisamos no WhatsApp quando a peça for enviada.":CRIA_CONFIG.testeSemPagamento?"Pedido registrado. A loja está em teste, então nenhum pagamento foi cobrado.":"Estamos aguardando a confirmação do pagamento. Esta página atualiza sozinha."}</p>
    ${!user?`<div class="cs-sec" style="text-align:left;margin-top:20px"><h3 style="font-size:18px">Acompanhe seu pedido</h3><p style="margin:0 0 12px">Crie uma senha e veja seus pedidos e sua sacola em qualquer aparelho.</p><button class="cs-btn" type="button" data-cs-ir="criar-conta">Criar minha conta</button></div>`:`<button class="cs-btn" type="button" data-cs-ir="pedidos" style="margin-top:16px">Ver meus pedidos</button>`}
    <p style="margin-top:16px"><a class="cs-link" href="${esc(wa("Olá! Fiz o pedido"+(ped?" nº "+ped.numero:"")+" no site da Cria."))}" target="_blank" rel="noopener">Falar no WhatsApp</a> · <button class="cs-link" type="button" data-cs-fechar>Voltar para a loja</button></p></div>`;
 };
