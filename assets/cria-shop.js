@@ -125,6 +125,8 @@ const CSS=`
 .cs-ped:hover{border-color:#000}
 .cs-st{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border:1px solid #000}
 .cs-st.pago{background:#000;color:#fff}
+.cs-info h3{font:400 20px Anton,Impact,sans-serif;text-transform:uppercase;margin:26px 0 8px}.cs-info p,.cs-info li{color:#333;line-height:1.6}.cs-info ul,.cs-info ol{padding-left:20px}.cs-info ul{list-style:disc}.cs-info ol{list-style:decimal}.cs-info li{margin:4px 0}.cs-info a{color:#000}
+.cs-tab{width:100%;border-collapse:collapse;margin:10px 0}.cs-tab th,.cs-tab td{border:1px solid #ddd;padding:10px;text-align:center}.cs-tab th{background:#f5f5f5;font-size:13px}
 .cs-toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);background:#000;color:#fff;padding:12px 18px;font:600 14px Inter,sans-serif;z-index:2100;transition:transform .3s;visibility:hidden}
 .cs-toast.on{transform:translate(-50%,0);visibility:visible}
 @media (prefers-reduced-motion:reduce){.cs-dr,.cs-ov,.cs-toast{transition:none}}
@@ -145,7 +147,7 @@ const montarCasca=()=>{
 let tt;const toast=m=>{toastEl.textContent=m;toastEl.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove("on"),2600)};
 
 /* ---------- navegação por hash ---------- */
-const VIEWS=["sacola","checkout","obrigado","entrar","criar-conta","esqueci","nova-senha","conta","pedidos"];
+const VIEWS=["sacola","checkout","obrigado","entrar","criar-conta","esqueci","nova-senha","conta","pedidos","trocas","frete","tamanhos","faq","privacidade","termos"];
 let view=null,param=null;
 const abrir=(v,p)=>{location.hash=v+(p?"-"+p:"")};
 const fechar=()=>{if(location.hash)history.pushState("",document.title,location.pathname+location.search);rota()};
@@ -158,6 +160,76 @@ const rota=()=>{
   if(!view&&antes&&ultimoFoco)try{ultimoFoco.focus()}catch(e){}
 };
 window.addEventListener("hashchange",rota);
+
+/* ---------- páginas institucionais ---------- */
+const EMPRESA={
+  nome:"cria.",
+  razao:"",            // razão social — PREENCHER
+  cnpj:"",             // CNPJ — PREENCHER
+  endereco:"São José do Rio Preto/SP",
+  email:"",            // e-mail de atendimento — PREENCHER
+  whatsapp:"(17) 99248-1904",
+  horario:"segunda a sexta, das 9h às 18h",
+  prazoTroca:30,       // dias para troca de tamanho/modelo
+  freteTroca:"a primeira troca tem frete por nossa conta; a partir da segunda, o frete é do cliente",
+  postagem:"até 2 dias úteis após a confirmação do pagamento"
+};
+window.CRIA_EMPRESA=EMPRESA;
+const falta=v=>v||'<mark style="background:#fff3c4;padding:0 4px">a definir</mark>';
+const INFO={
+ trocas:["Trocas e devoluções",()=>`
+  <h3>Arrependimento (devolução)</h3>
+  <p>Comprou e não curtiu? Você tem <b>7 dias corridos</b> a partir do recebimento para desistir da compra, como garante o Código de Defesa do Consumidor (art. 49). Devolvemos <b>100% do valor pago, incluindo o frete</b>, e o envio da devolução é por nossa conta.</p>
+  <h3>Troca de tamanho ou modelo</h3>
+  <p>Você pode trocar em até <b>${EMPRESA.prazoTroca} dias</b> após o recebimento. Sobre o frete: ${EMPRESA.freteTroca}.</p>
+  <h3>Condições</h3>
+  <ul><li>Peça sem uso, sem lavagem, sem cheiro (perfume, cigarro) e com a etiqueta.</li><li>Na mesma embalagem ou em uma que proteja bem a peça.</li><li>Peças com defeito de fabricação: troca ou reembolso a qualquer momento dentro de 90 dias, com frete por nossa conta.</li></ul>
+  <h3>Como pedir</h3>
+  <ol><li>Chame no WhatsApp ${EMPRESA.whatsapp} com o número do pedido.</li><li>Enviamos o código de postagem ou combinamos a retirada.</li><li>Quando a peça chegar e for conferida, enviamos a nova ou fazemos o reembolso em até 7 dias úteis, no mesmo meio de pagamento.</li></ol>`],
+ frete:["Frete e prazos",()=>`
+  <p>Enviamos para todo o Brasil pelos Correios e transportadoras parceiras. O valor e o prazo aparecem no checkout, calculados pelo seu CEP.</p>
+  <h3>Prazo total</h3>
+  <p>O prazo de entrega começa a contar depois da postagem. Postamos ${EMPRESA.postagem}. Pagamento por Pix é aprovado na hora; cartão, normalmente em poucos minutos.</p>
+  <h3>Rastreio</h3>
+  <p>Quando o pedido sai, você recebe o código de rastreio no WhatsApp e ele aparece em <a href="#pedidos">Meus pedidos</a>.</p>
+  <h3>Problemas na entrega</h3>
+  <p>Endereço incompleto ou ausência no local podem fazer o pacote voltar. Se isso acontecer, chama a gente que resolvemos o reenvio. Pacote extraviado ou danificado é por nossa conta.</p>`],
+ tamanhos:["Guia de tamanhos",()=>`
+  <p>Nossa modelagem é <b>oversized</b>: ombro caído, corpo amplo e comprimento maior. Se você gosta de um caimento mais justo, pegue <b>um tamanho abaixo</b> do que você usa.</p>
+  <div style="overflow-x:auto"><table class="cs-tab"><thead><tr><th>Tamanho</th><th>Largura (cm)</th><th>Comprimento (cm)</th><th>Manga (cm)</th></tr></thead><tbody>
+  ${["P","M","G","GG"].map(t=>`<tr><td><b>${t}</b></td><td>${falta("")}</td><td>${falta("")}</td><td>${falta("")}</td></tr>`).join("")}</tbody></table></div>
+  <h3>Como medir</h3><p>Estenda uma camiseta sua que veste bem numa mesa. <b>Largura</b>: de uma axila à outra. <b>Comprimento</b>: do ponto mais alto do ombro até a barra. Compare com a tabela.</p>
+  <p>Ficou na dúvida? Manda suas medidas no WhatsApp ${EMPRESA.whatsapp} que a gente indica.</p>`],
+ faq:["Perguntas frequentes",()=>`
+  <h3>Quais as formas de pagamento?</h3><p>Pix (aprovação na hora) e cartão de crédito em até 12x. O pagamento é feito no ambiente seguro da InfinitePay.</p>
+  <h3>Preciso criar conta?</h3><p>Não. Dá para comprar sem cadastro. Com conta, sua sacola fica salva e você acompanha os pedidos de qualquer aparelho.</p>
+  <h3>Quanto tempo demora para chegar?</h3><p>Veja <a href="#frete">Frete e prazos</a>. O prazo da sua região aparece no checkout.</p>
+  <h3>Errei o tamanho, e agora?</h3><p>Sem stress: troca em até ${EMPRESA.prazoTroca} dias. Veja <a href="#trocas">Trocas e devoluções</a>.</p>
+  <h3>Como cuidar da peça?</h3><p>Lave do avesso, em água fria, sem secadora e sem alvejante. Passe do avesso, sem ferro direto na estampa.</p>
+  <h3>Vocês têm loja física?</h3><p>Somos de ${EMPRESA.endereco}. Fale com a gente no WhatsApp para combinar retirada.</p>`],
+ privacidade:["Política de privacidade",()=>`
+  <p>Esta política explica como a ${EMPRESA.nome} trata seus dados pessoais, de acordo com a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
+  <h3>Quem somos</h3><p>${falta(EMPRESA.razao)}, CNPJ ${falta(EMPRESA.cnpj)}, ${EMPRESA.endereco}. Contato do responsável pelos dados: ${falta(EMPRESA.email)} ou WhatsApp ${EMPRESA.whatsapp}.</p>
+  <h3>Quais dados coletamos e por quê</h3><ul>
+   <li><b>Nome, e-mail, WhatsApp e endereço</b>: para entregar o pedido e falar com você sobre ele.</li>
+   <li><b>CPF</b>: exigido para emitir a nota fiscal e pelas transportadoras.</li>
+   <li><b>Dados da conta</b> (e-mail e senha criptografada): para você acessar pedidos e sacola.</li>
+   <li><b>Dados de pagamento</b>: não ficam com a gente. São processados pela InfinitePay; recebemos só a confirmação.</li></ul>
+  <h3>Com quem compartilhamos</h3><p>Só com quem precisa para o pedido acontecer: processador de pagamento (InfinitePay), transportadoras e Correios, e o serviço que hospeda nosso banco de dados (Supabase). Não vendemos seus dados.</p>
+  <h3>Armazenamento no navegador</h3><p>Guardamos no seu navegador a sacola e o login, para o site funcionar. Não usamos cookies de rastreamento de terceiros.</p>
+  <h3>Por quanto tempo</h3><p>Dados de pedidos ficam guardados pelo prazo exigido pela legislação fiscal (5 anos). Dados de conta, até você pedir a exclusão.</p>
+  <h3>Seus direitos</h3><p>Você pode pedir acesso, correção, portabilidade ou exclusão dos seus dados a qualquer momento pelo e-mail ou WhatsApp acima.</p>`],
+ termos:["Termos de uso",()=>`
+  <p>Ao comprar na ${EMPRESA.nome} você concorda com estes termos.</p>
+  <h3>Preços e estoque</h3><p>Os preços valem para compras pelo site e podem mudar sem aviso. O pedido só é confirmado depois da aprovação do pagamento; se a peça esgotar nesse meio-tempo, devolvemos 100% do valor.</p>
+  <h3>Imagens</h3><p>As cores podem variar um pouco conforme a tela do seu aparelho.</p>
+  <h3>Trocas, devoluções e entrega</h3><p>Seguem as regras de <a href="#trocas">Trocas e devoluções</a> e <a href="#frete">Frete e prazos</a>.</p>
+  <h3>Propriedade da marca</h3><p>A marca, as estampas e as fotos são da ${EMPRESA.nome} e não podem ser usadas sem autorização.</p>
+  <h3>Empresa</h3><p>${falta(EMPRESA.razao)} · CNPJ ${falta(EMPRESA.cnpj)} · ${EMPRESA.endereco}</p>`]
+};
+const renderInfo=k=>{const [t,f]=INFO[k];
+  pg.innerHTML=topoPg(t)+`<div class="cs-wrap cs-info" style="max-width:760px"><h1 class="cs-h1">${t}</h1>${f()}
+  <div class="cs-sec" style="margin-top:28px"><b>Ficou alguma dúvida?</b><p style="margin:6px 0 12px">Fala com a gente no WhatsApp, ${EMPRESA.horario}.</p><a class="cs-btn" style="max-width:320px" href="${esc(wa("Olá! Tenho uma dúvida sobre "+t.toLowerCase()+"."))}" target="_blank" rel="noopener">Chamar no WhatsApp</a></div></div>`};
 
 /* ---------- render ---------- */
 const topoPg=(titulo)=>`<div class="cs-top"><a class="cs-logo" href="#" data-cs-fechar aria-label="Voltar para a loja">cria.</a><strong style="font-size:13px;color:#666">${esc(titulo)}</strong><button class="cs-x" type="button" data-cs-fechar aria-label="Fechar">×</button></div>`;
@@ -292,14 +364,14 @@ const renderObrigado=async()=>{
 const formConta=(tipo)=>{
   const titulos={"entrar":["Entrar","Acesse seus pedidos e sua sacola salva."],"criar-conta":["Criar conta","Sacola salva no perfil e pedidos num lugar só."],"esqueci":["Esqueci a senha","Enviamos um link para criar uma nova senha."],"nova-senha":["Nova senha","Digite a nova senha da sua conta."]};
   const [t,s]=titulos[tipo];
-  const dados=Object.assign({},st.get("cria_ultimo_cliente",{}),checkoutData||{});
+  const dados={};
   pg.innerHTML=topoPg("Minha conta")+`<div class="cs-card">${demoAviso()}<h1 class="cs-h1">${t}</h1><p>${s}</p>
   ${(tipo==="entrar"||tipo==="criar-conta")&&CRIA_CONFIG.googleLogin&&!DEMO?`<button class="cs-btn out" type="button" data-cs-google>Continuar com Google</button><div class="cs-sep">ou</div>`:""}
   <form id="cs-auth" class="cs-f" novalidate style="margin-top:14px">
    ${tipo==="criar-conta"?`<label>Nome completo<input name="nome" autocomplete="name" required value="${esc(dados.nome||"")}"><span class="cs-err"></span></label>
    <label>WhatsApp<input name="whatsapp" type="tel" inputmode="numeric" data-mask="tel" placeholder="(17) 99999-9999" required value="${esc(dados.whatsapp||"")}"><span class="cs-err"></span></label>`:""}
-   ${tipo!=="nova-senha"?`<label>E-mail<input name="email" type="email" autocomplete="email" required value="${esc(dados.email||"")}"><span class="cs-err"></span></label>`:""}
-   ${tipo!=="esqueci"?`<label>Senha<input name="senha" type="password" minlength="6" autocomplete="${tipo==="entrar"?"current-password":"new-password"}" required><span class="cs-err"></span></label>`:""}
+   ${tipo!=="nova-senha"?`<label>E-mail<input name="email" type="email" autocomplete="off" required value=""><span class="cs-err"></span></label>`:""}
+   ${tipo!=="esqueci"?`<label>Senha<input name="senha" type="password" minlength="6" autocomplete="${tipo==="entrar"?"current-password":"new-password"}" required value=""><span class="cs-err"></span></label>`:""}
    ${tipo==="criar-conta"?`<label style="display:flex;gap:10px;align-items:flex-start;font-weight:500"><input name="lgpd" type="checkbox" required style="width:20px;height:20px;flex:none;margin-top:2px;accent-color:#000"><span>Li e aceito a política de privacidade. Meus dados serão usados para entregas e atendimento.</span></label><span class="cs-err" id="cs-lgpd-err"></span>`:""}
    <div style="grid-column:span 6"><button class="cs-btn" type="submit">${tipo==="entrar"?"Entrar":tipo==="criar-conta"?"Criar conta":tipo==="esqueci"?"Enviar link":"Salvar nova senha"}</button></div>
    <p class="cs-err" id="cs-auth-err" role="alert" style="grid-column:span 6"></p>
@@ -322,13 +394,14 @@ const acaoConta=async(tipo,d)=>{
     else if(!contas[em])throw new Error("E-mail ou senha incorretos.");
     user=contas[em];st.set("cria_demo_user",user);
     const sac=st.get("cria_demo_sacola_"+user.id,[]);sac.forEach(i=>{const j=cart.find(x=>x.id===i.id&&x.t===i.t);j?j.q=Math.max(j.q,i.q):cart.push(i)});salvarCart();
-    toast(tipo==="entrar"?"Bem-vindo de volta!":"Conta criada!");abrir(cart.length&&tipo==="entrar"?"sacola":"conta");return}
-  if(tipo==="entrar"){const {error}=await sb.auth.signInWithPassword({email:d.email,password:d.senha});if(error)throw new Error(traduz(error.message));toast("Bem-vindo de volta!");abrir(cart.length?"sacola":"conta")}
-  if(tipo==="criar-conta"){const {data,error}=await sb.auth.signUp({email:d.email,password:d.senha,options:{data:{nome:d.nome,whatsapp:d.whatsapp},emailRedirectTo:location.origin+location.pathname+"#conta"}});if(error)throw new Error(traduz(error.message));
-    if(data.session){toast("Conta criada!");abrir("conta")}else{pg.querySelector("#cs-auth-err").style.color="#111";pg.querySelector("#cs-auth-err").textContent="Quase lá: confirme seu e-mail pelo link que enviamos."}}
+    toast(tipo==="entrar"?"Bem-vindo de volta!":"Conta criada!");irInicio();return}
+  if(tipo==="entrar"){const {error}=await sb.auth.signInWithPassword({email:d.email,password:d.senha});if(error)throw new Error(traduz(error.message));toast("Bem-vindo de volta!");irInicio()}
+  if(tipo==="criar-conta"){const {data,error}=await sb.auth.signUp({email:d.email,password:d.senha,options:{data:{nome:d.nome,whatsapp:d.whatsapp},emailRedirectTo:location.origin+location.pathname}});if(error)throw new Error(traduz(error.message));
+    if(data.session){toast("Conta criada!");irInicio()}else{pg.querySelector("#cs-auth-err").style.color="#111";pg.querySelector("#cs-auth-err").textContent="Quase lá: confirme seu e-mail pelo link que enviamos."}}
   if(tipo==="esqueci"){const {error}=await sb.auth.resetPasswordForEmail(d.email,{redirectTo:location.origin+location.pathname+"#nova-senha"});if(error)throw new Error(traduz(error.message));pg.querySelector("#cs-auth-err").style.color="#111";pg.querySelector("#cs-auth-err").textContent="Se o e-mail tiver conta, o link chega em instantes."}
   if(tipo==="nova-senha"){const {error}=await sb.auth.updateUser({password:d.senha});if(error)throw new Error(traduz(error.message));toast("Senha atualizada.");abrir("conta")}
 };
+const irInicio=()=>{fechar();const l=document.querySelector(".lj-logo");if(l&&location.pathname.replace(/\/$/,"")!==new URL(AB).pathname.replace(/\/$/,""))l.click();window.scrollTo(0,0)};
 const sair=async()=>{if(DEMO){if(user)st.set("cria_demo_sacola_"+user.id,cart);st.set("cria_demo_user",null)}else await sb.auth.signOut();user=null;cart=[];salvarCart();toast("Você saiu da conta.");fechar()};
 
 const buscarPedidos=async()=>{
@@ -382,6 +455,7 @@ const render=()=>{
   if(["entrar","criar-conta","esqueci","nova-senha"].includes(view)){if(user&&view!=="nova-senha"){abrir("conta");return}formConta(view)}
   if(view==="conta")renderConta("conta");
   if(view==="pedidos")renderConta("pedidos");
+  if(INFO[view])renderInfo(view);
   if(pagina){pg.scrollTop=0;pg.setAttribute("aria-label",view)}
 };
 
