@@ -1,0 +1,5 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>cria.</title><script>
+// GitHub Pages: manda qualquer endereço da loja (ex.: /produto/x) para o index, que abre a página certa
+(function(){var l=location,seg=l.pathname.split('/').filter(Boolean),gh=/\.github\.io$/.test(l.hostname),base=gh&&seg.length?'/'+seg.shift()+'/':'/';
+l.replace(base+'?p='+encodeURIComponent(seg.join('/'))+(l.search?'&'+l.search.slice(1):'')+l.hash)})();
+</script></head><body></body></html>
