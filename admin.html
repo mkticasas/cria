@@ -29,6 +29,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000;outline-offset:-1
 .btn.red{background:#fff;color:var(--err);border-color:var(--err)}
 .btn.sm{min-height:34px;padding:0 12px;font-size:13px}
 .btn[disabled]{opacity:.5;cursor:progress}
+.linkbtn{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;font-weight:600}
+.ok{color:var(--ok);font-size:13px;font-weight:600}
 .err{color:var(--err);font-size:13px;font-weight:600;min-height:1em}
 /* app */
 header{position:sticky;top:0;z-index:5;background:#000;color:#fff;display:flex;align-items:center;gap:18px;padding:0 18px;height:56px}
@@ -104,8 +106,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafaf8}
     <div class="anton" style="font-size:22px">Painel da loja</div>
     <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
     <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
-    <button class="btn" type="submit">Entrar</button>
+    <button class="btn" type="submit" id="login-btn">Entrar</button>
     <p class="err" id="login-err" role="alert"></p>
+    <p style="margin:0;font-size:13px" id="login-alt">Primeiro acesso? <button type="button" class="linkbtn" id="modo">Criar minha senha</button></p>
   </form>
 </section>
 
@@ -164,8 +167,23 @@ async function entrar(session){
   await carregarProdutos();
   ir(location.hash.slice(1)||'resumo');
 }
+let criando=false;
+$('#modo').onclick=()=>{criando=!criando;$('#login-btn').textContent=criando?'Criar senha':'Entrar';$('#modo').textContent=criando?'Já tenho senha':'Criar minha senha';
+  $('#f-login').senha.autocomplete=criando?'new-password':'current-password';$('#login-err').textContent='';$('#login-err').className='err'};
 $('#f-login').addEventListener('submit',async e=>{
-  e.preventDefault();const f=e.target,b=f.querySelector('button');$('#login-err').textContent='';b.disabled=true;
+  e.preventDefault();const f=e.target,b=f.querySelector('#login-btn');$('#login-err').textContent='';$('#login-err').className='err';
+  if(criando){
+    if(f.senha.value.length<8){$('#login-err').textContent='Use pelo menos 8 caracteres.';return}
+    b.disabled=true;
+    const {data,error}=await sb.auth.signUp({email:f.email.value.trim(),password:f.senha.value,options:{emailRedirectTo:location.href.split('#')[0]}});
+    b.disabled=false;
+    if(error){$('#login-err').textContent=/registered|exists/i.test(error.message)?'Esse e-mail já tem senha. Use "Já tenho senha".':error.message;return}
+    $('#login-err').className='ok';
+    $('#login-err').textContent=data.session?'Senha criada. Peça para liberarem seu acesso ao painel e entre de novo.':'Senha criada. Abra o e-mail de confirmação que enviamos e clique no link. Depois peça para liberarem seu acesso ao painel.';
+    if(data.session)await sb.auth.signOut();
+    return;
+  }
+  b.disabled=true;
   const {data,error}=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.senha.value});
   b.disabled=false;
   if(error){$('#login-err').textContent=/invalid/i.test(error.message)?'E-mail ou senha incorretos.':error.message;return}
