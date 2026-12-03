@@ -1,0 +1,2 @@
+{"name":"Painel cria.","short_name":"Painel cria.","start_url":"./admin.html#pedidos","scope":"./","display":"standalone","background_color":"#0a0a0a","theme_color":"#0a0a0a",
+"icons":[{"src":"assets/painel/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"assets/painel/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}

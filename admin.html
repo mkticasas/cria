@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Painel · cria.</title>
+<link rel="manifest" href="manifest-painel.json">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Painel cria.">
+<link rel="apple-touch-icon" href="assets/painel/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -623,12 +628,40 @@ function bip(){try{const a=new (window.AudioContext||window.webkitAudioContext)(
 function avisar(msg,corpo){
   toast(msg);bip();
   if(document.hidden){naoVistos++;document.title=`(${naoVistos}) ${tituloBase}`}
-  if('Notification' in window&&Notification.permission==='granted'&&document.hidden){try{const n=new Notification(msg,{body:corpo||'',tag:'cria-pedido'});n.onclick=()=>{window.focus();n.close()}}catch(_){}}
+  if('Notification' in window&&Notification.permission==='granted'&&document.hidden&&!$('#sino').classList.contains('on')){try{const n=new Notification(msg,{body:corpo||'',tag:'cria-pedido'});n.onclick=()=>{window.focus();n.close()}}catch(_){}}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){naoVistos=0;document.title=tituloBase;agendarAtualizacao(100)}});
-function pintarSino(){const b=$('#sino');if(!('Notification' in window)){b.style.display='none';return}b.classList.toggle('on',Notification.permission==='granted');b.title=Notification.permission==='granted'?'Notificações ligadas':'Avisar com notificação do navegador'}
-$('#sino').onclick=async()=>{if(!('Notification' in window))return;if(Notification.permission==='denied'){toast('Notificações bloqueadas no navegador. Libere nas configurações do site.');return}
-  const r=await Notification.requestPermission();pintarSino();toast(r==='granted'?'Notificações ligadas ✓':'Notificações não liberadas')};
+/* aviso no celular (web push) */
+const VAPID_PUB='BGpS1wFHJY0X757hZe5oYd0aYx-IUjy7bU-ret8JsTDseDrNFm2zG45DbjLpFjCDsBkNcb1xXazOAp0sw7rFUVs';
+const b64u=x=>{const r=atob((x+'='.repeat((4-x.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+let swReg=null;
+function nomeAparelho(){const u=navigator.userAgent;return /iphone/i.test(u)?'iPhone':/ipad/i.test(u)?'iPad':/android/i.test(u)?'Android':/mac/i.test(u)?'Mac':/windows/i.test(u)?'Windows':'Navegador'}
+async function salvarInscricao(sub){const {data:{user}}=await sb.auth.getUser();
+  const {error}=await sb.from('admin_push').upsert({endpoint:sub.endpoint,user_id:user.id,sub:sub.toJSON(),aparelho:nomeAparelho()},{onConflict:'endpoint'});if(error)throw error}
+async function pintarSino(){const b=$('#sino');
+  if(!pushOk()){b.classList.remove('on');b.title='Ativar avisos no celular';return}
+  try{swReg=swReg||await navigator.serviceWorker.register('sw-painel.js');const sub=await swReg.pushManager.getSubscription();
+    b.classList.toggle('on',!!sub);b.title=sub?'Avisos no celular ligados neste aparelho (toque para desligar)':'Ativar avisos no celular';
+    if(sub&&Notification.permission==='granted')salvarInscricao(sub).catch(()=>{}); // reassocia ao usuário logado
+  }catch(e){console.warn('sw',e)}}
+$('#sino').onclick=async()=>{
+  if(!pushOk()){const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+    alert(ios?'No iPhone: abra o painel no Safari → Compartilhar → "Adicionar à Tela de Início". Depois abra o Painel cria. pelo ícone, entre e toque no 🔔.':'Este navegador não aceita notificações. Use o Chrome.');return}
+  try{
+    swReg=swReg||await navigator.serviceWorker.register('sw-painel.js');await navigator.serviceWorker.ready;
+    let sub=await swReg.pushManager.getSubscription();
+    if(sub){if(!confirm('Desligar os avisos de pedido neste aparelho?'))return;
+      await sb.from('admin_push').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe();pintarSino();toast('Avisos desligados neste aparelho');return}
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){alert('As notificações estão bloqueadas. Libere nas configurações do navegador para este site e tente de novo.');return}
+    sub=await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
+    await salvarInscricao(sub);pintarSino();
+    const {data:{session}}=await sb.auth.getSession();
+    fetch(SB_URL+'/functions/v1/push-pedido',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+session.access_token},body:'{"acao":"teste"}'}).catch(()=>{});
+    toast('Avisos ligados ✓ — chegou uma notificação de teste?');
+  }catch(e){console.error(e);alert('Não foi possível ativar os avisos: '+(e.message||e))}};
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.abrir&&aba!=='pedidos')ir('pedidos')});
 function agendarAtualizacao(ms=900){clearTimeout(rtTimer);rtTimer=setTimeout(atualizarTela,ms)}
 async function atualizarTela(){
   if(aba==='pedidos'||aba==='resumo'||aba==='clientes'){
