@@ -120,7 +120,15 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafaf8}
     <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
     <button class="btn" type="submit" id="login-btn">Entrar</button>
     <p class="err" id="login-err" role="alert"></p>
-    <p style="margin:0;font-size:13px" id="login-alt">Primeiro acesso? <button type="button" class="linkbtn" id="modo">Criar minha senha</button></p>
+    <p style="margin:0;font-size:13px" id="login-alt">Primeiro acesso? <button type="button" class="linkbtn" id="modo">Criar minha senha</button> · <button type="button" class="linkbtn" id="esqueci">Esqueci a senha</button></p>
+  </form>
+  <form id="f-nova" class="hide" novalidate>
+    <div class="logo">cria.</div>
+    <div class="anton" style="font-size:22px">Nova senha</div>
+    <label>Nova senha (mín. 8 caracteres)<input name="senha" type="password" autocomplete="new-password" required minlength="8"></label>
+    <label>Repita a senha<input name="senha2" type="password" autocomplete="new-password" required></label>
+    <button class="btn" type="submit">Salvar e entrar</button>
+    <p class="err" id="nova-err" role="alert"></p>
   </form>
 </section>
 
@@ -149,6 +157,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafaf8}
 <script>
 const SB_URL='https://tiinizmxqagupvdofkqh.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRpaW5pem14cWFndXB2ZG9ma3FoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMzM1MTYsImV4cCI6MjExMTcwOTUxNn0.bsQHz_SXj3DnNnuETQXZH-trArmAKAC_9nQ4vpZG-No';
+const recuperando=/type=recovery/.test(location.hash);
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:'cria-admin'}});
 let PRODS={};
 const fotoUrl=f=>!f?'':/^https?:/.test(f)?f:f.replace(/^\.?\//,'');
@@ -688,8 +697,21 @@ function ligarTempoReal(){
 }
 
 /* ---------- início ---------- */
-sb.auth.getSession().then(({data})=>entrar(data.session));
-sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT')entrar(null)});
+function telaNovaSenha(){$('#v-login').classList.remove('hide');$('#v-app').classList.add('hide');$('#f-login').classList.add('hide');$('#f-nova').classList.remove('hide');$('#f-nova').senha.focus()}
+sb.auth.getSession().then(({data})=>{if(recuperando&&data.session)telaNovaSenha();else entrar(data.session)});
+sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT')entrar(null);if(ev==='PASSWORD_RECOVERY')setTimeout(telaNovaSenha,0)});
+$('#esqueci').onclick=async()=>{const f=$('#f-login'),em=f.email.value.trim(),e=$('#login-err');e.className='err';
+  if(!/^\S+@\S+\.\S+$/.test(em)){e.textContent='Digite seu e-mail acima e toque de novo em "Esqueci a senha".';f.email.focus();return}
+  const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.href.split('#')[0]});
+  if(error){e.textContent=/rate|seconds/i.test(error.message)?'Aguarde um minuto e tente de novo.':error.message;return}
+  e.className='ok';e.textContent='Se esse e-mail tiver acesso, enviamos um link para criar uma nova senha. Confira também o spam.'};
+$('#f-nova').addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target,e=$('#nova-err');e.textContent='';
+  if(f.senha.value.length<8){e.textContent='Use pelo menos 8 caracteres.';return}
+  if(f.senha.value!==f.senha2.value){e.textContent='As senhas não são iguais.';return}
+  const {error}=await sb.auth.updateUser({password:f.senha.value});
+  if(error){e.textContent=/different|same/i.test(error.message)?'Escolha uma senha diferente da anterior.':error.message;return}
+  f.reset();$('#f-nova').classList.add('hide');$('#f-login').classList.remove('hide');history.replaceState(null,'',location.pathname);
+  const {data}=await sb.auth.getSession();entrar(data.session)});
 </script>
 </body>
 </html>
