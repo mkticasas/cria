@@ -246,19 +246,51 @@ const renderSacola=()=>{
   ${user?`<p class="cs-note">Sacola salva na sua conta.</p>`:`<p class="cs-note"><button class="cs-link" type="button" data-cs-ir="entrar">Entre</button> para salvar a sacola no seu perfil.</p>`}</div>`:""}`;
 };
 
+
+/* ---------- frete (Melhor Envio via cotar-frete) ---------- */
+let cot={key:"",opcoes:null,carregando:false,erro:""};
+const opcoesFrete=()=>DEMO?FRETES:(cot.opcoes||[]);
+const freteSel=d=>{const o=opcoesFrete();return o.find(f=>f.id===d.frete)||o[0]||null};
+const fretesHtml=d=>{
+  if(!DEMO&&cot.carregando)return `<p class="cs-note">Calculando o frete…</p>`;
+  if(!DEMO&&cot.erro==="falha")return `<p class="cs-note">Não foi possível calcular o frete agora. <button class="cs-link" type="button" id="cs-recotar">Tentar de novo</button></p>`;
+  const o=opcoesFrete();
+  if(!o.length)return `<p class="cs-note">${cot.erro==="sem_opcoes"?"Não encontramos entrega para esse CEP. Chame a gente no WhatsApp.":"Digite o CEP para ver as opções de entrega."}</p>`;
+  const sel=freteSel(d);
+  return o.map(f=>`<label class="cs-opt${sel&&sel.id===f.id?" on":""}"><input type="radio" name="frete" value="${esc(f.id)}" ${sel&&sel.id===f.id?"checked":""}><span><b>${esc(f.nome)}</b><small>${esc(f.prazo)}</small></span><span class="v">${f.centavos?brl(f.centavos):"Grátis"}</span></label>`).join("");
+};
+const pintarFrete=()=>{
+  const f=pg.querySelector("#cs-ck");if(!f)return;
+  const d=Object.assign({},checkoutData,Object.fromEntries(new FormData(f)));
+  const box=pg.querySelector("#cs-fretes");if(box)box.innerHTML=fretesHtml(d);
+  const fr=freteSel(d);const a=pg.querySelector(".cs-resumo");if(a)a.outerHTML=resumoHtml(fr);
+  const b=pg.querySelector("#cs-pagar");if(b&&!b.disabled)b.textContent="Pagar "+brl(subtotal()+(fr?fr.centavos:0));
+};
+const cotarFrete=async cep=>{
+  if(DEMO)return;cep=(cep||"").replace(/\D/g,"");if(cep.length!==8)return;
+  if(!sb){setTimeout(()=>cotarFrete(cep),600);return}
+  const key=cep+"|"+cart.map(i=>i.id+"x"+i.q).join(",");
+  if(key===cot.key&&(cot.opcoes||cot.carregando))return;
+  cot={key,opcoes:null,carregando:true,erro:""};pintarFrete();
+  try{const {data,error}=await sb.functions.invoke("cotar-frete",{body:{cep,itens:cart.map(i=>({produto_id:i.id,quantidade:i.q}))}});
+    if(cot.key!==key)return;if(error)throw error;cot={key,opcoes:data.opcoes||[],carregando:false,erro:data.erro||""};
+  }catch(e){if(cot.key!==key)return;cot={key:"",opcoes:null,carregando:false,erro:"falha"}}
+  pintarFrete();
+};
+
 const resumoHtml=(frete)=>`<aside class="cs-resumo" aria-label="Resumo do pedido"><h3 style="margin:0 0 6px;font:400 20px Anton,Impact,sans-serif;text-transform:uppercase">Resumo</h3>
   ${cart.map((i,k)=>itemHtml(i,k,false)).join("")}
   <div style="display:grid;gap:6px;margin-top:12px"><div class="cs-row"><span>Subtotal</span><span>${brl(subtotal())}</span></div>
-  <div class="cs-row"><span>Frete</span><span>${frete?brl(frete.centavos):"—"}</span></div>
+  <div class="cs-row"><span>Frete</span><span>${frete?(frete.centavos?brl(frete.centavos):"Grátis"):"—"}</span></div>
   <div class="cs-row t" style="border-top:1px solid #e6e6e6;padding-top:10px;margin-top:4px"><span>Total</span><span>${brl(subtotal()+(frete?frete.centavos:0))}</span></div></div>
   <p class="cs-note" style="margin-top:10px"><button class="cs-link" type="button" data-cs-ir="sacola">Editar sacola</button></p></aside>`;
 
 const renderCheckout=()=>{
   if(!cart.length){pg.innerHTML=topoPg("Checkout")+`<div class="cs-card"><h1 class="cs-h1">Sacola vazia</h1><p>Adicione uma peça para finalizar a compra.</p><button class="cs-btn" type="button" data-cs-fechar>Ver produtos</button></div>`;return}
-  const d=Object.assign({email:user?.email||"",nome:user?.nome||"",whatsapp:user?.whatsapp||"",cpf:user?.cpf||"",frete:"pac",pag:"pix"},checkoutData);
+  const d=Object.assign({email:user?.email||"",nome:user?.nome||"",whatsapp:user?.whatsapp||"",cpf:user?.cpf||"",frete:"",pag:"pix"},checkoutData);
   const end=user?st.get("cria_end_"+user.id,null):null;
   if(end&&!d.cep)Object.assign(d,end);
-  const frete=FRETES.find(f=>f.id===d.frete);
+  const frete=freteSel(d);
   pg.innerHTML=topoPg("Checkout seguro")+`<div class="cs-wrap">${demoAviso()}<h1 class="cs-h1">Finalizar compra</h1>
   <p class="cs-note" style="margin-bottom:18px">${user?`Comprando como <b>${esc(user.email)}</b>.`:`Já tem conta? <button class="cs-link" type="button" data-cs-ir="entrar">Entrar</button> · ou continue sem cadastro.`}</p>
   <div class="cs-grid"><form id="cs-ck" novalidate>
@@ -278,8 +310,8 @@ const renderCheckout=()=>{
     <label class="s1" style="grid-column:span 1">UF<input name="uf" maxlength="2" required value="${esc(d.uf||"")}" style="text-transform:uppercase"><span class="cs-err"></span></label>
    </div>
    <p style="margin:18px 0 4px;font-weight:700;font-size:14px">Frete</p>
-   ${FRETES.map(f=>`<label class="cs-opt${d.frete===f.id?" on":""}"><input type="radio" name="frete" value="${f.id}" ${d.frete===f.id?"checked":""}><span><b>${f.nome}</b><small>${f.prazo}</small></span><span class="v">${brl(f.centavos)}</span></label>`).join("")}
-   <p class="cs-note" style="margin-top:8px">Valores de exemplo. O frete real será calculado pelo CEP (Melhor Envio).</p>
+   <div id="cs-fretes">${fretesHtml(d)}</div>
+   <p class="cs-note" style="margin-top:8px">O prazo conta a partir da confirmação do pagamento.</p>
    </section>
    <section class="cs-sec"><h3><i>3</i>Pagamento</h3>
     <label class="cs-opt${d.pag==="pix"?" on":""}"><input type="radio" name="pag" value="pix" ${d.pag==="pix"?"checked":""}><span><b>Pix <span class="cs-tag">aprovação na hora</span></b><small>QR Code na próxima tela</small></span></label>
@@ -292,10 +324,12 @@ const renderCheckout=()=>{
   </form>${resumoHtml(frete)}</div></div>`;
   const f=pg.querySelector("#cs-ck");
   f.addEventListener("input",e=>{mascarar(e.target);const fd=new FormData(f);checkoutData=Object.fromEntries(fd);st.set("cria_checkout",checkoutData);
-    if(e.target.name==="cep"&&e.target.value.replace(/\D/g,"").length===8)buscarCep(e.target.value,f);
+    if(e.target.name==="cep"&&e.target.value.replace(/\D/g,"").length===8){buscarCep(e.target.value,f);cotarFrete(e.target.value)}
     if(e.target.dataset)e.target.removeAttribute("aria-invalid")});
   f.addEventListener("change",e=>{if(e.target.name==="frete"||e.target.name==="pag"){checkoutData=Object.fromEntries(new FormData(f));st.set("cria_checkout",checkoutData);const y=pg.scrollTop;renderCheckout();pg.scrollTop=y}});
   f.addEventListener("submit",e=>{e.preventDefault();pagar(f)});
+  f.addEventListener("click",e=>{if(e.target.id==="cs-recotar"){cot.key="";cotarFrete(f.cep.value)}});
+  cotarFrete(d.cep);
 };
 
 /* máscaras */
@@ -323,7 +357,9 @@ const validar=f=>{let ok=true,primeiro=null;
 const pagar=async f=>{
   const err=pg.querySelector("#cs-ck-err");err.textContent="";
   if(!validar(f)){err.textContent="Confira os campos marcados.";return}
-  const d=Object.fromEntries(new FormData(f));const frete=FRETES.find(x=>x.id===d.frete);
+  const d=Object.fromEntries(new FormData(f));const frete=freteSel(d);
+  if(!frete){err.textContent=cot.carregando?"Aguarde o cálculo do frete.":"Digite o CEP e escolha o frete.";return}
+  d.frete=frete.id;
   const btn=pg.querySelector("#cs-pagar");btn.disabled=true;btn.textContent="Gerando pagamento…";
   st.set("cria_ultimo_cliente",{email:d.email,nome:d.nome,whatsapp:d.whatsapp});
   if(user)st.set("cria_end_"+user.id,{cep:d.cep,rua:d.rua,numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:d.cidade,uf:d.uf.toUpperCase()});
