@@ -41,7 +41,8 @@ const iniciarAuth=async()=>{
   if(DEMO){user=st.get("cria_demo_user",null);return}
   try{await carregarSupabase();sb=window.supabase.createClient(CRIA_CONFIG.supabaseUrl,CRIA_CONFIG.supabaseAnonKey);
     const {data}=await sb.auth.getSession();if(data.session)await aoEntrar(data.session.user);
-    sb.auth.onAuthStateChange(async(ev,ses)=>{if(ev==="SIGNED_IN"&&ses)await aoEntrar(ses.user);if(ev==="SIGNED_OUT"){user=null;render()}if(ev==="PASSWORD_RECOVERY")abrir("nova-senha")});
+    /* nada de await do supabase aqui dentro: trava a sessão (deadlock do supabase-js) */
+    sb.auth.onAuthStateChange((ev,ses)=>{setTimeout(()=>{if(ev==="SIGNED_IN"&&ses&&ses.user.id!==user?.id)aoEntrar(ses.user);if(ev==="SIGNED_OUT"){user=null;render()}if(ev==="PASSWORD_RECOVERY")abrir("nova-senha")},0)});
   }catch(e){console.warn("Supabase indisponível",e)}
 };
 const aoEntrar=async(u)=>{
@@ -336,7 +337,8 @@ const pagar=async f=>{
     st.set("cria_demo_pedidos",peds);cart=[];salvarCart();checkoutData={};st.set("cria_checkout",{});
     abrir("obrigado",String(num));return}
   try{
-    const {data,error}=await sb.functions.invoke("criar-pagamento",{body:corpo});
+    const limite=new Promise((_,r)=>setTimeout(()=>r(new Error("A conexão demorou demais.")),25000));
+    const {data,error}=await Promise.race([sb.functions.invoke("criar-pagamento",{body:corpo}),limite]);
     if(!error&&data?.teste){cart=[];salvarCart();checkoutData={};st.set("cria_checkout",{});st.set("cria_ultimo_pedido",data.pedido);abrir("obrigado",data.pedido);return}
     if(error){let m="";try{m=(await error.context.json()).erro}catch(_){}throw new Error(m||"Não foi possível gerar o pagamento.")}
     if(!data?.url)throw new Error(data?.erro||"Não foi possível gerar o pagamento.");
