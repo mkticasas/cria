@@ -5,7 +5,7 @@
 const CRIA_CONFIG={
   supabaseUrl:"https://tiinizmxqagupvdofkqh.supabase.co",
   supabaseAnonKey:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRpaW5pem14cWFndXB2ZG9ma3FoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMzM1MTYsImV4cCI6MjExMTcwOTUxNn0.bsQHz_SXj3DnNnuETQXZH-trArmAKAC_9nQ4vpZG-No",
-  testeSemPagamento:true, // enquanto a InfinitePay não estiver ligada: pedidos vão pro painel, nada é cobrado
+  testeSemPagamento:false, // enquanto a InfinitePay não estiver ligada: pedidos vão pro painel, nada é cobrado
   googleLogin:false      // true depois de ativar o Google no Supabase Auth
 };
 const DEMO=!(CRIA_CONFIG.supabaseUrl&&CRIA_CONFIG.supabaseAnonKey);
