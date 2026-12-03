@@ -165,8 +165,8 @@ window.addEventListener("hashchange",rota);
 const EMPRESA={
   nome:"cria.",
   razao:"",            // razão social — PREENCHER
-  cnpj:"",             // CNPJ — PREENCHER
-  endereco:"São José do Rio Preto/SP",
+  cnpj:"28.437.587/0001-10",
+  endereco:"Rua Rubião Júnior, 2336 · São José do Rio Preto/SP",
   email:"",            // e-mail de atendimento — PREENCHER
   whatsapp:"(17) 99248-1904",
   horario:"segunda a sexta, das 9h às 18h",
