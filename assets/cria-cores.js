@@ -18,7 +18,12 @@
     ".cria-cores__lista button:focus-visible{outline:2px solid #111;outline-offset:2px}"+
     ".cria-card-cores{display:flex;gap:4px;align-items:center;margin-top:6px}"+
     ".cria-card-cores i{width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}"+
-    ".cria-card-cores small{font-size:11px;color:#666;margin-left:2px}";
+    ".cria-card-cores small{font-size:11px;color:#666;margin-left:2px}"+
+    /* mockups quadrados: mostra a peça inteira no quadro 3:4, com o fundo do estúdio completando em cima e embaixo */
+    ".lj-foto:has(img[src*='assets/produtos/']){background:linear-gradient(#b6b6b6 0 50%,#e5e8ef 50% 100%)!important}"+
+    ".lj-foto img[src*='assets/produtos/']{object-fit:contain!important}"+
+    /* zoom na página do produto */
+    "@media (hover:hover){.lj-pd__foto{cursor:zoom-in}.lj-pd__foto img{transition:transform .25s ease}.lj-pd__foto.cria-zoom img{transform:scale(2.2);transition:transform .08s linear}}";
   document.head.appendChild(css);
 
   function corAtual(p){var c=p.cores.find(function(x){return x.id===sel[p.id]});if(!c){c=p.cores[0];sel[p.id]=c.id}return c}
@@ -64,6 +69,17 @@
       d.innerHTML=p.cores.slice(0,7).map(function(c){return '<i style="--c:'+esc(c.hex)+'" title="'+esc(c.nome)+'"></i>'}).join("")+'<small>'+(p.cores.length>1?p.cores.length+' cores':esc(p.cores[0].nome))+'</small>';
       alvo.parentNode.insertBefore(d,alvo.nextSibling);
     });
+  }
+
+  // zoom seguindo o mouse na foto da página do produto
+  if(window.matchMedia&&matchMedia("(hover:hover)").matches){
+    document.addEventListener("mousemove",function(e){
+      var f=e.target.closest&&e.target.closest(".lj-pd__foto");if(!f)return;var img=f.querySelector("img");if(!img)return;
+      var r=f.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
+      img.style.transformOrigin=Math.max(0,Math.min(100,x))+"% "+Math.max(0,Math.min(100,y))+"%";f.classList.add("cria-zoom");
+    },{passive:true});
+    document.addEventListener("mouseout",function(e){var f=e.target.closest&&e.target.closest(".lj-pd__foto");
+      if(f&&!f.contains(e.relatedTarget)){f.classList.remove("cria-zoom")}},{passive:true});
   }
 
   var agendado=false;
