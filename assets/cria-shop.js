@@ -13,7 +13,7 @@ const AB=new URL("../",document.currentScript.src).href;
 const CDN="https://dcdn-us.mitiendanube.com/stores/008/516/662/";
 const img=u=>!u?"":u.startsWith("./")?AB+u.slice(2):u.startsWith("http")?u:CDN+"products/"+u+"-640-0.webp";
 let P=[{"id": "0", "nome": "Camiseta Oversized Eu Sou Cris", "preco": 149.9, "fotos": ["./assets/fotos/u-cris.jpg", "./assets/fotos/b-cris.jpg"], "slug": "oversized-eu-sou-cris"}, {"id": "381620630", "nome": "Camiseta Oversized Cria Chinelo Preta", "preco": 149.9, "fotos": ["./assets/fotos/u-chineloPreta.jpg", "./assets/fotos/b-chineloPreta.jpg"], "slug": "oversized-cria-chinelo-preta"}, {"id": "381620859", "nome": "Camiseta Oversized Cria Azul Preta", "preco": 159.9, "fotos": ["./assets/fotos/u-azulPreta.jpg", "./assets/fotos/b-azulPreta.jpg"], "slug": "oversized-cria-azul-preta"}, {"id": "381621114", "nome": "Camiseta Oversized Verde Garrafa Estampada", "preco": 159.9, "fotos": ["./assets/fotos/u-verdeEstampada.jpg", "./assets/fotos/b-verdeEstampada.jpg"], "slug": "oversized-verde-garrafa-estampada"}, {"id": "381621563", "nome": "Camiseta Oversized Cria Preta", "preco": 139.9, "fotos": ["./assets/fotos/u-preta.jpg", "./assets/fotos/b-preta.jpg"], "slug": "oversized-cria-preta"}, {"id": "381618490", "nome": "Camiseta Oversized Cria Wave Off-white", "preco": 159.9, "fotos": ["./assets/fotos/u-wave.jpg", "./assets/fotos/b-wave.jpg"], "slug": "oversized-cria-wave-off-white"}, {"id": "381619278", "nome": "Camiseta Oversized Cria Estrela Verde Garrafa", "preco": 169.9, "fotos": ["./assets/fotos/u-estrela.jpg", "./assets/fotos/b-estrela.jpg"], "slug": "oversized-cria-estrela-verde-garrafa"}, {"id": "381619830", "nome": "Camiseta Oversized Cria Gótica Off-white", "preco": 149.9, "fotos": ["./assets/fotos/u-gotica.jpg", "./assets/fotos/b-gotica.jpg"], "slug": "oversized-cria-gotica-off-white"}, {"id": "381620179", "nome": "Camiseta Oversized Desacredita Não", "preco": 149.9, "fotos": ["./assets/fotos/u-desacredita.jpg", "./assets/fotos/b-desacredita.jpg"], "slug": "oversized-desacredita-nao"}, {"id": "381620395", "nome": "Camiseta Oversized Cria Chinelo Off-white", "preco": 149.9, "fotos": ["./assets/fotos/u-chineloOff.jpg", "./assets/fotos/b-chineloOff.jpg"], "slug": "oversized-cria-chinelo-off-white"}];
-const usarCat=c=>{if(c&&c.length)P=c.map(p=>({id:p.id,nome:p.nome,preco:p.preco,fotos:p.fotos,slug:p.slug}))};
+const usarCat=c=>{if(c&&c.length)P=c.map(p=>({id:p.id,nome:p.nome,preco:p.preco,fotos:p.fotos,slug:p.slug,cores:p.cores||[]}))};
 usarCat(window.__CATALOGO);window.addEventListener("cria:catalogo",e=>{usarCat(e.detail);try{pintarBadge()}catch(_){}});
 const byId=id=>P.find(p=>p.id===String(id));
 const brl=c=>"R$ "+(c/100).toFixed(2).replace(".",",").replace(/\B(?=(\d{3})+(?!\d))/g,".");
@@ -33,7 +33,9 @@ const qtdTotal=()=>cart.reduce((s,i)=>s+i.q,0);
 const subtotal=()=>cart.reduce((s,i)=>{const p=byId(i.id);return s+(p?Math.round(p.preco*100)*i.q:0)},0);
 
 const salvarCart=()=>{st.set("cria_sacola",cart);pintarBadge();if(user&&sb)sb.from("sacolas").upsert({user_id:user.id,itens:cart,atualizado_em:new Date().toISOString()}).then(()=>{})};
-const add=(id,t,q)=>{const p=byId(id);if(!p)return false;const i=cart.find(x=>x.id===p.id&&x.t===t);i?i.q=Math.min(10,i.q+q):cart.push({id:p.id,t,q});salvarCart();return true};
+const corDe=(p,c)=>(p&&p.cores&&p.cores.length)?(p.cores.find(x=>x.id===c)||p.cores[0]):null;
+const fotoItem=(p,i)=>{const c=corDe(p,i.c);return c&&c.fotos[0]?c.fotos[0]:(p.fotos[1]||p.fotos[0])};
+const add=(id,t,q,c)=>{const p=byId(id);if(!p)return false;c=c||(p.cores&&p.cores.length?((window.__corSel||{})[p.id]||p.cores[0].id):"");const i=cart.find(x=>x.id===p.id&&x.t===t&&(x.c||"")===c);i?i.q=Math.min(10,i.q+q):cart.push(c?{id:p.id,t,q,c}:{id:p.id,t,q});salvarCart();return true};
 
 /* ---------- Supabase (só quando configurado) ---------- */
 const carregarSupabase=()=>new Promise((ok,erro)=>{if(window.supabase)return ok();const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";s.onload=ok;s.onerror=erro;document.head.appendChild(s)});
@@ -50,7 +52,7 @@ const aoEntrar=async(u)=>{
   user={id:u.id,email:u.email,nome:perfil?.nome||u.user_metadata?.nome||"",whatsapp:perfil?.whatsapp||"",cpf:perfil?.cpf||""};
   const {data:sac}=await sb.from("sacolas").select("itens").eq("user_id",u.id).maybeSingle();
   /* junta a sacola do navegador com a do perfil */
-  (sac?.itens||[]).forEach(i=>{const j=cart.find(x=>x.id===i.id&&x.t===i.t);j?j.q=Math.min(10,Math.max(j.q,i.q)):cart.push(i)});
+  (sac?.itens||[]).forEach(i=>{const j=cart.find(x=>x.id===i.id&&x.t===i.t&&(x.c||"")===(i.c||""));j?j.q=Math.min(10,Math.max(j.q,i.q)):cart.push(i)});
   salvarCart();render();
 };
 
@@ -235,7 +237,7 @@ const renderInfo=k=>{const [t,f]=INFO[k];
 /* ---------- render ---------- */
 const topoPg=(titulo)=>`<div class="cs-top"><a class="cs-logo" href="#" data-cs-fechar aria-label="Voltar para a loja">cria.</a><strong style="font-size:13px;color:#666">${esc(titulo)}</strong><button class="cs-x" type="button" data-cs-fechar aria-label="Fechar">×</button></div>`;
 const demoAviso=()=>DEMO?`<div class="cs-demo"><b>Modo demonstração.</b> Nada é cobrado e os dados ficam só neste navegador. Vira compra de verdade quando o pagamento for ligado.</div>`:CRIA_CONFIG.testeSemPagamento?`<div class="cs-demo"><b>Loja em teste.</b> O pedido é registrado, mas nenhum pagamento é cobrado ainda.</div>`:"";
-const itemHtml=(i,idx,edit)=>{const p=byId(i.id);if(!p)return"";return `<div class="cs-it"><img src="${esc(img((p.fotos[1]||p.fotos[0])))}" alt=""><div><h4>${esc(p.nome)}</h4><small>Tamanho ${esc(i.t)}${edit?"":` · ${i.q}x`}</small>${edit?`<div><span class="cs-qt"><button type="button" data-cs-q="-1" data-i="${idx}" aria-label="Diminuir">−</button><span>${i.q}</span><button type="button" data-cs-q="1" data-i="${idx}" aria-label="Aumentar">+</button></span><button class="cs-rm" type="button" data-cs-rm="${idx}">Remover</button></div>`:""}</div><strong style="white-space:nowrap;font-size:14px">${brl(Math.round(p.preco*100)*i.q)}</strong></div>`};
+const itemHtml=(i,idx,edit)=>{const p=byId(i.id);if(!p)return"";return `<div class="cs-it"><img src="${esc(img(fotoItem(p,i)))}" alt=""><div><h4>${esc(p.nome)}</h4><small>${corDe(p,i.c)?esc(corDe(p,i.c).nome)+" · ":""}Tamanho ${esc(i.t)}${edit?"":` · ${i.q}x`}</small>${edit?`<div><span class="cs-qt"><button type="button" data-cs-q="-1" data-i="${idx}" aria-label="Diminuir">−</button><span>${i.q}</span><button type="button" data-cs-q="1" data-i="${idx}" aria-label="Aumentar">+</button></span><button class="cs-rm" type="button" data-cs-rm="${idx}">Remover</button></div>`:""}</div><strong style="white-space:nowrap;font-size:14px">${brl(Math.round(p.preco*100)*i.q)}</strong></div>`};
 
 const renderSacola=()=>{
   const n=qtdTotal();
@@ -363,13 +365,13 @@ const pagar=async f=>{
   const btn=pg.querySelector("#cs-pagar");btn.disabled=true;btn.textContent="Gerando pagamento…";
   st.set("cria_ultimo_cliente",{email:d.email,nome:d.nome,whatsapp:d.whatsapp});
   if(user)st.set("cria_end_"+user.id,{cep:d.cep,rua:d.rua,numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:d.cidade,uf:d.uf.toUpperCase()});
-  const corpo={itens:cart.map(i=>({produto_id:i.id,tamanho:i.t,quantidade:i.q})),cliente:{email:d.email,nome:d.nome,whatsapp:d.whatsapp,cpf:d.cpf},
+  const corpo={itens:cart.map(i=>({produto_id:i.id,tamanho:i.t,quantidade:i.q,cor:i.c||""})),cliente:{email:d.email,nome:d.nome,whatsapp:d.whatsapp,cpf:d.cpf},
     endereco:{cep:d.cep,rua:d.rua,numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:d.cidade,uf:d.uf.toUpperCase()},frete:d.frete,pagamento:d.pag,
     retorno:location.origin+location.pathname};
   if(DEMO){
     await new Promise(r=>setTimeout(r,700));
     const peds=st.get("cria_demo_pedidos",[]);const num=1000+peds.length+1;
-    peds.unshift({numero:num,criado:new Date().toISOString(),status:"pago",email:d.email,nome:d.nome,endereco:corpo.endereco,frete:frete,itens:cart.map(i=>{const p=byId(i.id);return{nome:p.nome,foto:(p.fotos[1]||p.fotos[0]),t:i.t,q:i.q,centavos:Math.round(p.preco*100)}}),subtotal:subtotal(),total:subtotal()+frete.centavos,pagamento:d.pag,user:user?.id||null});
+    peds.unshift({numero:num,criado:new Date().toISOString(),status:"pago",email:d.email,nome:d.nome,endereco:corpo.endereco,frete:frete,itens:cart.map(i=>{const p=byId(i.id);return{nome:p.nome+(corDe(p,i.c)?" · "+corDe(p,i.c).nome:""),foto:fotoItem(p,i),t:i.t,q:i.q,centavos:Math.round(p.preco*100)}}),subtotal:subtotal(),total:subtotal()+frete.centavos,pagamento:d.pag,user:user?.id||null});
     st.set("cria_demo_pedidos",peds);cart=[];salvarCart();checkoutData={};st.set("cria_checkout",{});
     abrir("obrigado",String(num));return}
   try{
@@ -431,7 +433,7 @@ const acaoConta=async(tipo,d)=>{
     if(tipo==="criar-conta"){if(contas[em])throw new Error("Este e-mail já tem conta. Use Entrar.");contas[em]={id:"demo-"+Date.now(),email:em,nome:d.nome,whatsapp:d.whatsapp,cpf:""};st.set("cria_demo_contas",contas)}
     else if(!contas[em])throw new Error("E-mail ou senha incorretos.");
     user=contas[em];st.set("cria_demo_user",user);
-    const sac=st.get("cria_demo_sacola_"+user.id,[]);sac.forEach(i=>{const j=cart.find(x=>x.id===i.id&&x.t===i.t);j?j.q=Math.max(j.q,i.q):cart.push(i)});salvarCart();
+    const sac=st.get("cria_demo_sacola_"+user.id,[]);sac.forEach(i=>{const j=cart.find(x=>x.id===i.id&&x.t===i.t&&(x.c||"")===(i.c||""));j?j.q=Math.max(j.q,i.q):cart.push(i)});salvarCart();
     toast(tipo==="entrar"?"Bem-vindo de volta!":"Conta criada!");irInicio();return}
   if(tipo==="entrar"){const {error}=await sb.auth.signInWithPassword({email:d.email,password:d.senha});if(error)throw new Error(traduz(error.message));toast("Bem-vindo de volta!");irInicio()}
   if(tipo==="criar-conta"){const {data,error}=await sb.auth.signUp({email:d.email,password:d.senha,options:{data:{nome:d.nome,whatsapp:d.whatsapp},emailRedirectTo:location.origin+location.pathname}});if(error)throw new Error(traduz(error.message));
@@ -444,8 +446,8 @@ const sair=async()=>{if(DEMO){if(user)st.set("cria_demo_sacola_"+user.id,cart);s
 
 const buscarPedidos=async()=>{
   if(DEMO)return st.get("cria_demo_pedidos",[]).filter(p=>p.user===user.id||p.email===user.email);
-  const {data}=await sb.from("pedidos").select("id,numero,status,total_centavos,frete_centavos,subtotal_centavos,criado_em,endereco,codigo_rastreio,itens_pedido(nome,tamanho,quantidade,preco_centavos,produto_id)").order("criado_em",{ascending:false});
-  return (data||[]).map(p=>({numero:p.numero,criado:p.criado_em,status:p.status,total:p.total_centavos,subtotal:p.subtotal_centavos,frete:{centavos:p.frete_centavos},endereco:p.endereco,rastreio:p.codigo_rastreio,itens:p.itens_pedido.map(i=>({nome:i.nome,foto:byId(i.produto_id)?.fotos[0],t:i.tamanho,q:i.quantidade,centavos:i.preco_centavos}))}));
+  const {data}=await sb.from("pedidos").select("id,numero,status,total_centavos,frete_centavos,subtotal_centavos,criado_em,endereco,codigo_rastreio,itens_pedido(nome,tamanho,quantidade,preco_centavos,produto_id,cor)").order("criado_em",{ascending:false});
+  return (data||[]).map(p=>({numero:p.numero,criado:p.criado_em,status:p.status,total:p.total_centavos,subtotal:p.subtotal_centavos,frete:{centavos:p.frete_centavos},endereco:p.endereco,rastreio:p.codigo_rastreio,itens:p.itens_pedido.map(i=>({nome:i.nome+(i.cor&&corDe(byId(i.produto_id),i.cor)?" · "+corDe(byId(i.produto_id),i.cor).nome:""),foto:byId(i.produto_id)?fotoItem(byId(i.produto_id),{c:i.cor}):"",t:i.tamanho,q:i.quantidade,centavos:i.preco_centavos}))}));
 };
 const ST={aguardando:"Aguardando pagamento",pago:"Pago",separando:"Em separação",enviado:"Enviado",entregue:"Entregue",cancelado:"Cancelado"};
 const dataBR=s=>new Date(s).toLocaleDateString("pt-BR",{day:"2-digit",month:"short",year:"numeric"});

@@ -10,10 +10,10 @@
   // volta do 404.html do GitHub Pages: ?p=produto/x vira /produto/x antes da loja abrir
   function rotaSpa(){var q=new URLSearchParams(location.search),p=q.get('p');if(p===null)return;q.delete('p');var r=q.toString();
     history.replaceState(null,'',new URL(AB).pathname+p.replace(/^\//,'')+(r?'?'+r:'')+location.hash)}
-  var aberto=false;function abrir(){if(aberto)return;aberto=true;rotaSpa();import(AB+'assets/cria-logo.js')}
+  var aberto=false;function abrir(){if(aberto)return;aberto=true;rotaSpa();import(AB+'assets/cria-logo.js?v=20261210a')}
   var pr=Promise.all([
-    fetch(SB_URL+'/rest/v1/produtos?ativo=eq.true&select=id,nome,slug,preco_centavos,preco_de_centavos,descricao,categoria,cor,fotos,tamanhos,destaques,ordem&order=ordem.asc,nome.asc',{headers:H}).then(function(r){if(!r.ok)throw r.status;return r.json()}),
-    fetch(SB_URL+'/rest/v1/estoque?select=produto_id,tamanho,quantidade',{headers:H}).then(function(r){return r.ok?r.json():[]}).catch(function(){return []})
+    fetch(SB_URL+'/rest/v1/produtos?ativo=eq.true&select=id,nome,slug,preco_centavos,preco_de_centavos,descricao,categoria,cor,cores,fotos,tamanhos,destaques,ordem&order=ordem.asc,nome.asc',{headers:H}).then(function(r){if(!r.ok)throw r.status;return r.json()}),
+    fetch(SB_URL+'/rest/v1/estoque?select=produto_id,cor,tamanho,quantidade',{headers:H}).then(function(r){return r.ok?r.json():[]}).catch(function(){return []})
   ]);
   comTempo(pr,4000).then(function(res){
     var prods=res[0]||[],est=res[1]||[];
@@ -22,12 +22,23 @@
     var controla=est.some(function(e){return e.quantidade>0});
     var cat=prods.map(function(p){
       var fs=(p.fotos||[]).map(foto);
-      var esg=controla?(p.tamanhos||[]).filter(function(t){var e=est.find(function(x){return x.produto_id===p.id&&x.tamanho===t});return !e||e.quantidade<=0}):[];
+      var tams=p.tamanhos&&p.tamanhos.length?p.tamanhos:['P','M','G','GG'];
+      var cores=(p.cores||[]).map(function(c){return {id:c.id,nome:c.nome,hex:c.hex,fotos:(c.fotos||[]).map(foto)}});
+      var semEst=function(cor,t){var e=est.find(function(x){return x.produto_id===p.id&&(x.cor||'')===cor&&x.tamanho===t});return !e||e.quantidade<=0};
+      var esgCor=null,esg=[];
+      if(cores.length){esgCor={};cores.forEach(function(c){esgCor[c.id]=controla?tams.filter(function(t){return semEst(c.id,t)}):[]});
+        esg=tams.filter(function(t){return cores.every(function(c){return esgCor[c.id].indexOf(t)>=0})});}
+      else esg=controla?tams.filter(function(t){return semEst('',t)}):[];
       return {id:p.id,slug:p.slug,nome:p.nome,preco:p.preco_centavos/100,precoDe:p.preco_de_centavos?p.preco_de_centavos/100:null,
         descricao:p.descricao||'',categoria:p.categoria||'Camisetas',tamanhos:p.tamanhos&&p.tamanhos.length?p.tamanhos:['P','M','G','GG'],
-        esgotados:esg,url:'',fotos:fs,cor:p.cor||'off',destaques:p.destaques||[]};
+        esgotados:esg,esgotadosCor:esgCor,cores:cores,url:'',fotos:fs,cor:p.cor||'off',destaques:p.destaques||[]};
     });
     window.__CATALOGO=cat;
+    // categorias = drops, na ordem dos produtos
+    var cats=[];cat.forEach(function(p){if(p.categoria&&cats.indexOf(p.categoria)<0&&p.categoria!=='Teste')cats.push(p.categoria)});
+    if(cats.length){var fotoCat=function(c){var p=cat.find(function(x){return x.categoria===c});return p&&p.fotos[0]||''};
+      window.__CATS=cats;window.__CATS_FOTO=cats.map(function(c){return {nome:c,foto:fotoCat(c)}});
+      window.__CATS_TILES=[['Tudo',cat[0].fotos[0]]].concat(cats.map(function(c){return [c,fotoCat(c)]}));}
     try{window.dispatchEvent(new CustomEvent('cria:catalogo',{detail:cat}))}catch(e){}
     abrir();
   }).catch(function(e){console.warn('catálogo do banco indisponível, usando o embutido',e);abrir()});

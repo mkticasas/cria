@@ -1,0 +1,81 @@
+/* Cria — seletor de cor nos produtos (modal e página do produto) + bolinhas de cor nos cards.
+   A cor escolhida fica em window.__corSel[idDoProduto] e o cria-shop.js usa ao colocar na sacola. */
+(function(){
+  var sel=window.__corSel=window.__corSel||{};
+  var cat=function(){return window.__CATALOGO||[]};
+  var byId=function(id){return cat().find(function(p){return String(p.id)===String(id)})};
+  var bySlug=function(sl){return cat().find(function(p){return p.slug===sl})};
+  var abs=function(u){try{return new URL(u,location.href).href}catch(e){return u}};
+  var esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+
+  var css=document.createElement("style");
+  css.textContent=
+    ".cria-cores{margin:0 0 14px}.cria-cores .lj-modal__rot b{font-weight:600;text-transform:none}"+
+    ".cria-cores__lista{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}"+
+    ".cria-cores__lista button{width:34px;height:34px;border-radius:50%;border:1px solid #cfcfcf;padding:3px;background:#fff;cursor:pointer;display:grid;place-items:center}"+
+    ".cria-cores__lista button span{display:block;width:100%;height:100%;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}"+
+    ".cria-cores__lista button[aria-pressed=true]{border:2px solid #111;padding:2px}"+
+    ".cria-cores__lista button:focus-visible{outline:2px solid #111;outline-offset:2px}"+
+    ".cria-card-cores{display:flex;gap:4px;align-items:center;margin-top:6px}"+
+    ".cria-card-cores i{width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}"+
+    ".cria-card-cores small{font-size:11px;color:#666;margin-left:2px}";
+  document.head.appendChild(css);
+
+  function corAtual(p){var c=p.cores.find(function(x){return x.id===sel[p.id]});if(!c){c=p.cores[0];sel[p.id]=c.id}return c}
+
+  // troca as fotos do produto pela da cor escolhida (mesma posição: frente, costas...)
+  function trocarFotos(raiz,p,cor){
+    var mapa={};p.cores.forEach(function(c){c.fotos.forEach(function(f,k){mapa[abs(f)]=k})});
+    (p.fotos||[]).forEach(function(f,k){if(!(abs(f) in mapa))mapa[abs(f)]=k});
+    raiz.querySelectorAll("img").forEach(function(img){
+      var k=mapa[abs(img.getAttribute("src"))];if(k===undefined)return;
+      var novo=cor.fotos[k]||cor.fotos[0];if(novo&&abs(img.getAttribute("src"))!==abs(novo))img.setAttribute("src",novo);
+    });
+  }
+
+  function aplicar(raiz){
+    var inp=raiz.querySelector('[name="add_to_cart"]');if(!inp)return;
+    var p=byId(inp.value);if(!p||!p.cores||!p.cores.length)return;
+    var tams=raiz.querySelector(".lj-modal__tams");if(!tams)return;
+    var cor=corAtual(p);
+    var box=raiz.querySelector(".cria-cores");
+    if(!box){box=document.createElement("div");box.className="cria-cores";
+      var ancora=tams.previousElementSibling||tams;ancora.parentNode.insertBefore(box,ancora)}
+    var chave=p.id+"|"+cor.id;
+    if(box.dataset.k!==chave){box.dataset.k=chave;box.dataset.id=p.id;
+      box.innerHTML='<p class="lj-modal__rot">Cor: <b>'+esc(cor.nome)+'</b></p><div class="cria-cores__lista" role="radiogroup" aria-label="Cor">'+
+        p.cores.map(function(c){return '<button type="button" role="radio" data-cor="'+esc(c.id)+'" aria-pressed="'+(c.id===cor.id)+'" aria-checked="'+(c.id===cor.id)+'" title="'+esc(c.nome)+'" aria-label="'+esc(c.nome)+'" style="--c:'+esc(c.hex)+'"><span></span></button>'}).join("")+'</div>'}
+    trocarFotos(raiz,p,cor);
+    if(p.esgotadosCor){var esg=p.esgotadosCor[cor.id]||[];
+      tams.querySelectorAll("button").forEach(function(b){var t=b.textContent.trim(),off=esg.indexOf(t)>=0;
+        if(b.disabled!==off){b.disabled=off;off?b.setAttribute("title","Esgotado nesta cor"):b.removeAttribute("title")}
+        if(off&&b.getAttribute("aria-pressed")==="true")b.click()})}
+  }
+
+  // bolinhas de cor nos cards da vitrine
+  function cards(){
+    document.querySelectorAll(".lj-card").forEach(function(card){
+      if(card.querySelector(".cria-card-cores"))return;
+      var a=card.querySelector('a[href*="/produto/"]');if(!a)return;
+      var sl=decodeURIComponent(a.getAttribute("href").split("/produto/")[1]||"").replace(/[\/?#].*$/,"");
+      var p=bySlug(sl);if(!p||!p.cores||!p.cores.length)return;
+      var alvo=card.querySelector(".lj-card__preco");if(!alvo)return;
+      var d=document.createElement("div");d.className="cria-card-cores";d.setAttribute("aria-label",p.cores.length+" cores");
+      d.innerHTML=p.cores.slice(0,7).map(function(c){return '<i style="--c:'+esc(c.hex)+'" title="'+esc(c.nome)+'"></i>'}).join("")+'<small>'+(p.cores.length>1?p.cores.length+' cores':esc(p.cores[0].nome))+'</small>';
+      alvo.parentNode.insertBefore(d,alvo.nextSibling);
+    });
+  }
+
+  var agendado=false;
+  function varrer(){agendado=false;
+    document.querySelectorAll(".lj-modal,.lj-pd").forEach(aplicar);cards()}
+  function agendar(){if(!agendado){agendado=true;requestAnimationFrame(varrer)}}
+  new MutationObserver(agendar).observe(document.documentElement,{childList:true,subtree:true});
+  window.addEventListener("cria:catalogo",agendar);
+
+  document.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest(".cria-cores [data-cor]");if(!b)return;
+    e.preventDefault();var box=b.closest(".cria-cores");sel[box.dataset.id]=b.dataset.cor;box.dataset.k="";
+    var raiz=box.closest(".lj-modal,.lj-pd");if(raiz)aplicar(raiz);
+  },true);
+})();
