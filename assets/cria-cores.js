@@ -22,6 +22,7 @@
     /* mockups quadrados: mostra a peça inteira no quadro 3:4, com o fundo do estúdio completando em cima e embaixo */
     ".lj-foto:has(img[src*='assets/produtos/']){background:linear-gradient(#b6b6b6 0 50%,#e5e8ef 50% 100%)!important}"+
     ".lj-foto img[src*='assets/produtos/']{object-fit:contain!important}"+
+    ".lj-card .lj-card__hover[src*='assets/produtos/']{background:linear-gradient(#b6b6b6 0 50%,#e5e8ef 50% 100%)!important}"+
     /* zoom na página do produto */
     "@media (hover:hover){.lj-pd__foto{cursor:zoom-in}.lj-pd__foto img{transition:transform .25s ease}.lj-pd__foto.cria-zoom img{transform:scale(2.2);transition:transform .08s linear}}";
   document.head.appendChild(css);
