@@ -85,13 +85,16 @@
 
   // aba em segundo plano: o título fica alternando para chamar a pessoa de volta
   (function(){
-    var orig=null,timer=null,k=0;
+    var orig=null,timer=null,espera=null,k=0;
+    var INICIO=8000,TROCA=4000; // espera 8s fora da aba para começar; troca a frase a cada 4s
     function msgs(){var n=0;try{(JSON.parse(localStorage.getItem("cria_sacola")||"[]")||[]).forEach(function(i){n+=i.q||1})}catch(e){}
       return n?["Volte! 🖤","Sua sacola te espera 🛍️","Não perca! 🔥"]:["Volte! 🖤","Não perca! 🔥"]}
     document.addEventListener("visibilitychange",function(){
-      if(document.hidden){orig=document.title;k=0;var m=msgs();clearInterval(timer);
-        timer=setInterval(function(){document.title=m[k++%m.length]},1600);document.title=m[k++]}
-      else{clearInterval(timer);timer=null;if(orig!==null)document.title=orig;orig=null}
+      clearTimeout(espera);clearInterval(timer);timer=null;
+      if(document.hidden){orig=document.title;k=0;
+        espera=setTimeout(function(){var m=msgs();document.title=m[k++];
+          timer=setInterval(function(){document.title=m[k++%m.length]},TROCA)},INICIO)}
+      else{if(orig!==null)document.title=orig;orig=null}
     });
   })();
 
