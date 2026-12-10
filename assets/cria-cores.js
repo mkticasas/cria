@@ -82,6 +82,18 @@
       if(f&&!f.contains(e.relatedTarget)){f.classList.remove("cria-zoom")}},{passive:true});
   }
 
+  // aba em segundo plano: o título fica alternando para chamar a pessoa de volta
+  (function(){
+    var orig=null,timer=null,k=0;
+    function msgs(){var n=0;try{(JSON.parse(localStorage.getItem("cria_sacola")||"[]")||[]).forEach(function(i){n+=i.q||1})}catch(e){}
+      return n?["Volte! 🖤","Sua sacola te espera 🛍️","Não perca! 🔥"]:["Volte! 🖤","Não perca! 🔥"]}
+    document.addEventListener("visibilitychange",function(){
+      if(document.hidden){orig=document.title;k=0;var m=msgs();clearInterval(timer);
+        timer=setInterval(function(){document.title=m[k++%m.length]},1600);document.title=m[k++]}
+      else{clearInterval(timer);timer=null;if(orig!==null)document.title=orig;orig=null}
+    });
+  })();
+
   var agendado=false;
   function varrer(){agendado=false;
     document.querySelectorAll(".lj-modal,.lj-pd").forEach(aplicar);cards()}
