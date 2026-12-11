@@ -16,21 +16,22 @@ const byId=id=>P.find(p=>p.id===id);
 /* VÍDEOS DOS INFLUENCIADORES
    src: arquivo do vídeo vertical (9:16, .mp4) · quem: @ do influenciador · produto: código do produto do vídeo */
 const VIDEOS=[
- {src:"./assets/videos/v1.mp4",quem:"Influenciador 1",produto:"381618490"},
- {src:"./assets/videos/v2.mp4",quem:"Influenciador 2",produto:"381619278"},
- {src:"./assets/videos/v3.mp4",quem:"Influenciador 3",produto:"381620630"},
- {src:"./assets/videos/v4.mp4",quem:"Influenciador 4",produto:"381619830"},
- {src:"./assets/videos/v5.mp4",quem:"Influenciador 5",produto:"381620859"},
- {src:"./assets/videos/v6.mp4",quem:"Influenciador 6",produto:"381621114"}
+ {src:"./assets/videos/p1.mp4",poster:"./assets/videos/p1.jpg",quem:"Ensaio de agosto",produto:"d3-04",cor:"verde"},
+ {src:"./assets/videos/p2.mp4",poster:"./assets/videos/p2.jpg",quem:"Ensaio de agosto",produto:"d2-03",cor:"off"},
+ {src:"./assets/videos/p3.mp4",poster:"./assets/videos/p3.jpg",quem:"Ensaio de julho",produto:"d3-02",cor:"off"},
+ {src:"./assets/videos/p4.mp4",poster:"./assets/videos/p4.jpg",quem:"Ensaio de julho",produto:"d3-02",cor:"verde"},
+ {src:"./assets/videos/p5.mp4",poster:"./assets/videos/p5.jpg",quem:"Ensaio de julho",produto:"d3-01",cor:"preta"}
 ];
 const CARDS=[
  {t:"Oversized",cor:"todas",img:{src:"./assets/fotos/c1.jpg?v=2",alt:"Rapaz de camiseta Inefável cinza."}},
  {t:"Verde garrafa",cor:"verde",img:{src:"./assets/fotos/c2.jpg?v=2",alt:"Moça de camiseta verde Estrela."}},
  {t:"Off-white",cor:"off",img:{src:"./assets/fotos/c3.jpg?v=2",alt:"Rapaz de camiseta off-white Cria do Corre."}}
 ];
-const minP=c=>Math.min(...P.filter(p=>c==="todas"||p.cor===c).map(p=>p.preco));
+const minP=c=>{const ps=P.filter(p=>c==="todas"||p.cor===c||(p.cores||[]).some(x=>x.id===c));return Math.min(...(ps.length?ps:P).map(p=>p.preco))};
 const tee=hex=>`<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M70 22l-48 22 12 38 22-8v108h88V74l22 8 12-38-48-22c-4 14-16 22-30 22S74 36 70 22z" fill="${hex}" stroke="#0003" stroke-width="2"/></svg>`;
-const pimg=p0=>{const p={...p0,fotos:[p0.fotos[1]||p0.fotos[0]]};return `<span class="ns-pp"><span class="ns-fb">${tee(CORES[p.cor])}</span>${p.fotos[0]?`<img src="${esc(p.fotos[0].startsWith(".")?fx(p.fotos[0]):foto(p.fotos[0]))}" alt="" loading="lazy" onerror="this.remove()">`:""}</span>`};
+const pimg=(p0,cid)=>{const c=(p0.cores||[]).find(x=>x.id===cid)||(p0.cores||[])[0];const fs=c?c.fotos:p0.fotos;const f=(fs||[]).find(x=>/assets\/produtos\//.test(x))||(fs||[])[0]||p0.fotos[1]||p0.fotos[0];
+ const u=!f?"":/^https?:/.test(f)?f:f.startsWith(".")?fx(f):/^assets\//.test(f)?AB+f:foto(f);
+ return `<span class="ns-pp"><span class="ns-fb">${tee(c&&c.hex||CORES[p0.cor]||"#151515")}</span>${u?`<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">`:""}</span>`};
 
 const CSS=`
 .ns{--g:#262626;padding:clamp(40px,6vw,80px) 0 clamp(20px,3vw,40px);background:#fff;overflow-x:clip}
@@ -121,7 +122,7 @@ const CSS=`
 `;
 
 function mount(host){
-if(window.__CATALOGO&&window.__CATALOGO.length)P=window.__CATALOGO.map(p=>({...p,desc:p.descricao}));
+if(window.__CATALOGO&&window.__CATALOGO.length)P=window.__CATALOGO.map(p=>({...p,desc:p.descricao,curto:p.nome}));
  if(!host||host.dataset.ok)return;host.dataset.ok="1";
  if(!document.getElementById("ns-css")){const st=document.createElement("style");st.id="ns-css";st.textContent=CSS;document.head.appendChild(st)}
  const uses=[[-60,10],[740,-40],[140,330],[940,300],[-160,640],[640,620]].map(([x,y])=>`<use href="#ns-lg" transform="translate(${x} ${y}) scale(1.15)"/>`).join("");
@@ -138,9 +139,9 @@ if(window.__CATALOGO&&window.__CATALOGO.length)P=window.__CATALOGO.map(p=>({...p
   <div class="ns-w">
    <div class="ns-vh"><h2>Inspirações Cria</h2><div class="ns-ar"><button type="button" data-ns-row="-1" aria-label="Vídeos anteriores">←</button><button type="button" data-ns-row="1" aria-label="Próximos vídeos">→</button></div></div>
    <div class="ns-row" id="ns-row">${VIDEOS.map((v,i)=>{const p=byId(v.produto);return `<button class="ns-vd" type="button" data-ns-v="${i}" aria-label="Ver vídeo de ${esc(v.quem)}">
-     ${v.src?`<video src="${esc(fx(v.src))}" muted autoplay playsinline loop preload="metadata" disablepictureinpicture></video>`:`<span class="ns-ph">${p?tee(CORES[p.cor]):""}</span><span class="ns-exm">exemplo</span>`}
+     ${v.src?`<video src="${esc(fx(v.src))}"${v.poster?` poster="${esc(fx(v.poster))}"`:""} muted autoplay playsinline loop preload="metadata" disablepictureinpicture></video>`:`<span class="ns-ph">${p?tee(CORES[p.cor]):""}</span><span class="ns-exm">exemplo</span>`}
      <span class="ns-play"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span>
-     ${p?`<span class="ns-chip">${pimg(p)}<span class="ns-chip-t"><span title="${esc(p.nome)}">${esc(p.curto)}</span><b>${brl(p.preco).replace("R$","R$ ")}</b></span></span>`:""}</button>`}).join("")}</div>
+     ${p?`<span class="ns-chip">${pimg(p,v.cor)}<span class="ns-chip-t"><span title="${esc(p.nome)}">${esc(p.curto)}${(()=>{const c=(p.cores||[]).find(x=>x.id===v.cor);return c&&p.cores.length>1?" · "+esc(c.nome):""})()}</span><b>${brl(p.preco).replace("R$","R$ ")}</b></span></span>`:""}</button>`}).join("")}</div>
   </div></section>`;
  const row=host.querySelector("#ns-row");
  /* vídeos tocam sempre, sem som, enquanto estão na tela */
@@ -165,13 +166,13 @@ function abrir(i){
  if(!pl){pl=document.createElement("div");pl.className="ns-pl";pl.setAttribute("role","dialog");pl.setAttribute("aria-modal","true");pl.setAttribute("aria-label","Vídeo");document.body.appendChild(pl);
   pl.addEventListener("click",clique);document.addEventListener("keydown",tecla)}
  vi=(i+VIDEOS.length)%VIDEOS.length;tam=null;clearInterval(timer);
- const v=VIDEOS[vi],p=byId(v.produto);
+ const v=VIDEOS[vi],p=byId(v.produto);if(p&&v.cor){window.__corSel=window.__corSel||{};window.__corSel[p.id]=v.cor}
  pl.innerHTML=`<div class="ns-box">
   <div class="ns-bars">${VIDEOS.map((_,k)=>`<i><b style="width:${k<vi?100:0}%"></b></i>`).join("")}</div>
   <div class="ns-top"><span>${esc(v.quem)}</span><span style="display:flex;gap:6px">${v.src?'<button type="button" data-ns-snd aria-label="Ativar som">🔇</button>':""}<button type="button" data-ns-x aria-label="Fechar vídeo">×</button></span></div>
   ${v.src?`<video id="ns-v" src="${esc(fx(v.src))}" autoplay muted playsinline></video>`:`<div class="ns-ph"><div>${p?tee(CORES[p.cor]):""}<p style="margin:10px 0 0;font-weight:700">Aqui entra o vídeo vertical do influenciador</p><p style="margin:4px 0 0;opacity:.7;font-size:13px">Exemplo — envie o vídeo e eu coloco</p></div></div>`}
   <button class="ns-nav l" type="button" data-ns-pv="-1" aria-label="Vídeo anterior"></button><button class="ns-nav r" type="button" data-ns-pv="1" aria-label="Próximo vídeo"></button>
-  ${p?`<div class="ns-prod"><div class="ns-prod-top">${pimg(p)}<span>${esc(p.nome)}<br><b>${brl(p.preco)}</b></span></div>
+  ${p?`<div class="ns-prod"><div class="ns-prod-top">${pimg(p,v.cor)}<span>${esc(p.nome)}${(()=>{const c=(p.cores||[]).find(x=>x.id===v.cor);return c&&p.cores.length>1?" · "+esc(c.nome):""})()}<br><b>${brl(p.preco)}</b></span></div>
    <form action="${LOJA}/comprar/" method="post" target="_blank" id="ns-f">
     <input type="hidden" name="add_to_cart" value="${esc(p.id)}"><input type="hidden" name="variation[0]" id="ns-tv" value=""><input type="hidden" name="quantity" value="1">
     <div class="ns-tm" role="group" aria-label="Tamanho">${["P","M","G","GG"].map(t=>`<button type="button" data-ns-t="${t}" aria-pressed="false">${t}</button>`).join("")}</div>

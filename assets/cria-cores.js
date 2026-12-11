@@ -2,6 +2,9 @@
    A cor escolhida fica em window.__corSel[idDoProduto] e o cria-shop.js usa ao colocar na sacola. */
 (function(){
   var sel=window.__corSel=window.__corSel||{};
+  // depois que o cliente escolhe uma cor, a galeria mostra só a peça daquela cor (a capa do ensaio não volta até sair e entrar de novo)
+  var escolheu={};
+  var pecas=function(c){var f=c.fotos.filter(function(x){return /assets\/produtos\//.test(x)});return f.length?f:c.fotos};
   var cat=function(){return window.__CATALOGO||[]};
   var byId=function(id){return cat().find(function(p){return String(p.id)===String(id)})};
   var bySlug=function(sl){return cat().find(function(p){return p.slug===sl})};
@@ -31,29 +34,26 @@
 
   // troca as fotos do produto pela da cor escolhida (mesma posição: frente, costas...)
   function trocarFotos(raiz,p,cor){
+    var lista=escolheu[p.id]?pecas(cor):cor.fotos;
     var mapa={};p.cores.forEach(function(c){c.fotos.forEach(function(f,k){mapa[abs(f)]=k})});
     (p.fotos||[]).forEach(function(f,k){if(!(abs(f) in mapa))mapa[abs(f)]=k});
     raiz.querySelectorAll("img").forEach(function(img){
       var k=img.dataset.criaK!==undefined?+img.dataset.criaK:mapa[abs(img.getAttribute("src"))];if(k===undefined)return;
       img.dataset.criaK=k;
-      var novo=cor.fotos[k]||cor.fotos[0];if(novo&&abs(img.getAttribute("src"))!==abs(novo))img.setAttribute("src",novo);
+      var novo=lista[k]||lista[0];if(novo&&abs(img.getAttribute("src"))!==abs(novo))img.setAttribute("src",novo);
       // cor com menos fotos: esconde as posições que sobram (miniatura e foto grande)
       var caixa=img.closest(".lj-pd__miniaturas button")||img.closest(".lj-pd__foto");
-      if(caixa){var sobra=k>=cor.fotos.length;caixa.style.display=sobra?"none":"";
+      if(caixa){var sobra=k>=lista.length;caixa.style.display=sobra?"none":"";
         if(sobra&&caixa.classList.contains("is-on")){var m=raiz.querySelector(".lj-pd__miniaturas button");if(m)m.click()}}
     });
-    var mini=raiz.querySelector(".lj-pd__miniaturas");if(mini)mini.style.display=cor.fotos.length>1?"":"none";
+    var mini=raiz.querySelector(".lj-pd__miniaturas");if(mini)mini.style.display=lista.length>1?"":"none";
   }
 
   // ao escolher uma cor, mostra a foto da peça (não a do ensaio)
-  function mostrarPeca(raiz,pid,cid){
-    var p=byId(pid);if(!p)return;var c=p.cores.find(function(x){return x.id===cid});if(!c)return;
-    var k=c.fotos.findIndex(function(f){return /assets\/produtos\//.test(f)});if(k<0)k=0;
-    setTimeout(function(){
-      var alvo=null;raiz.querySelectorAll(".lj-pd__miniaturas button").forEach(function(bt){var im=bt.querySelector("img");if(im&&+im.dataset.criaK===k)alvo=bt});
-      if(alvo&&alvo.getAttribute("aria-selected")!=="true")alvo.click();
-    },60);
+  function mostrarPeca(raiz){
+    setTimeout(function(){var bt=raiz.querySelector(".lj-pd__miniaturas button");if(bt&&bt.getAttribute("aria-selected")!=="true")bt.click()},60);
   }
+
 
   function aplicar(raiz){
     var inp=raiz.querySelector('[name="add_to_cart"]');if(!inp)return;
@@ -61,6 +61,7 @@
     var tams=raiz.querySelector(".lj-modal__tams");if(!tams)return;
     var cor=corAtual(p);
     var box=raiz.querySelector(".cria-cores");
+    if(!box||box.dataset.id!==p.id){escolheu[p.id]=false;sel[p.id]=p.cores[0].id;cor=p.cores[0]}
     if(!box){box=document.createElement("div");box.className="cria-cores";
       var ancora=tams.previousElementSibling||tams;ancora.parentNode.insertBefore(box,ancora)}
     var chave=p.id+"|"+cor.id;
@@ -124,7 +125,7 @@
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest(".cria-cores [data-cor]");if(!b)return;
     e.preventDefault();var box=b.closest(".cria-cores");sel[box.dataset.id]=b.dataset.cor;box.dataset.k="";
-    var raiz=box.closest(".lj-modal,.lj-pd");if(raiz){aplicar(raiz);mostrarPeca(raiz,box.dataset.id,b.dataset.cor)}
+    var raiz=box.closest(".lj-modal,.lj-pd");if(raiz){escolheu[box.dataset.id]=true;aplicar(raiz);mostrarPeca(raiz,box.dataset.id,b.dataset.cor)}
   },true);
 })();
 
@@ -220,4 +221,18 @@
   new MutationObserver(function(){if(agendado)return;agendado=true;requestAnimationFrame(function(){agendado=false;montar()})})
     .observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["aria-selected","style"]});
   montar();
+})();
+
+// Faixa em vídeo: as duas camadas (preto e branco + círculo colorido) tocam juntas, sem som, só quando estão na tela
+(function(){
+  var ligar=function(){
+    var pal=document.querySelector(".cria-mv__palco");if(!pal||pal.dataset.vid)return;
+    var vs=[].slice.call(pal.querySelectorAll("video"));if(vs.length<1)return;pal.dataset.vid="1";
+    vs.forEach(function(v){v.muted=true;v.defaultMuted=true;v.setAttribute("muted","")});
+    var mestre=vs[0];
+    setInterval(function(){for(var i=1;i<vs.length;i++)if(Math.abs(vs[i].currentTime-mestre.currentTime)>.12)vs[i].currentTime=mestre.currentTime},1000);
+    var tocar=function(on){vs.forEach(function(v){on?v.play().catch(function(){}):v.pause()})};
+    if("IntersectionObserver" in window)new IntersectionObserver(function(es){tocar(es[0].isIntersecting)},{threshold:.15}).observe(pal);else tocar(true);
+  };
+  new MutationObserver(ligar).observe(document.documentElement,{childList:true,subtree:true});ligar();
 })();

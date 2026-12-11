@@ -10,7 +10,7 @@
   // volta do 404.html do GitHub Pages: ?p=produto/x vira /produto/x antes da loja abrir
   function rotaSpa(){var q=new URLSearchParams(location.search),p=q.get('p');if(p===null)return;q.delete('p');var r=q.toString();
     history.replaceState(null,'',new URL(AB).pathname+p.replace(/^\//,'')+(r?'?'+r:'')+location.hash)}
-  var aberto=false;function abrir(){if(aberto)return;aberto=true;rotaSpa();import(AB+'assets/cria-logo.js?v=20261211e')}
+  var aberto=false;function abrir(){if(aberto)return;aberto=true;rotaSpa();import(AB+'assets/cria-logo.js?v=20261211f')}
   var pr=Promise.all([
     fetch(SB_URL+'/rest/v1/produtos?ativo=eq.true&select=id,nome,slug,preco_centavos,preco_de_centavos,descricao,categoria,cor,cores,fotos,tamanhos,destaques,ordem&order=ordem.asc,nome.asc',{headers:H}).then(function(r){if(!r.ok)throw r.status;return r.json()}),
     fetch(SB_URL+'/rest/v1/estoque?select=produto_id,cor,tamanho,quantidade',{headers:H}).then(function(r){return r.ok?r.json():[]}).catch(function(){return []})
