@@ -167,7 +167,7 @@ const nomeItem=i=>i.nome+(i.cor?' · '+corNome(i.produto_id,i.cor):'');
 async function carregarProdutos(){const {data}=await sb.from('produtos').select('*').order('ordem').order('nome');PRODS={};(data||[]).forEach(p=>PRODS[p.id]=p);return data||[]}
 const TAM=['P','M','G','GG'];
 const TAM_TODOS=['PP','P','M','G','GG','XG','Único'];
-const CATS=['Cria de Peso','Cria de Rua','Brasil com S','Cria do Corre','Cria de Fé','Camisetas','Básicas','Moletons','Bermudas','Acessórios'];
+const CATS=['Cria de Rua','Brasil com S','Cria do Corre','Cria de Fé','Camisetas','Básicas','Moletons','Bermudas','Acessórios'];
 const ST={aguardando:'Aguardando pagamento',pago:'Pago · separar',separando:'Em separação',enviado:'Enviado',entregue:'Entregue',cancelado:'Cancelado'};
 const brl=c=>'R$ '+(Number(c||0)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
