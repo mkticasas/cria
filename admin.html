@@ -457,7 +457,7 @@ function imprimir(p){
 /* ---------- estoque ---------- */
 const centMask=el=>{const d=el.value.replace(/\D/g,'').replace(/^0+/,'')||'0';el.value=(parseInt(d,10)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const centVal=v=>parseInt(String(v).replace(/\D/g,'')||'0',10);
-let filtroDrop='';
+let filtroDrop='',estBusca='';const estAbertos=new Set();
 async function estoque(){
   const c=$('#conteudo');c.innerHTML='<p class="mut">Carregando…</p>';
   const [prods,{data:est}]=await Promise.all([carregarProdutos(),sb.from('estoque').select('*')]);
@@ -467,23 +467,47 @@ async function estoque(){
   if(filtroDrop&&!drops.includes(filtroDrop))filtroDrop='';
   const lista=prods.filter(p=>!filtroDrop||p.categoria===filtroDrop).sort((a,b)=>(b.ativo-a.ativo)||(a.ordem-b.ordem));
   const TAMS=TAM_TODOS.filter(t=>lista.some(p=>(p.tamanhos||TAM).includes(t)));
-  const linhas=p=>{const cs=(p.cores||[]).length?p.cores:[{id:'',nome:''}];
-    return cs.map((cr,k)=>`<tr data-p="${p.id}" data-c="${esc(cr.id)}" class="${k===0?'ini':''}"><td><div class="prod"><img src="${img(p.id,cr.id)}" alt="" onerror="this.style.visibility='hidden'"><span>${k===0?`<b>${esc(p.nome)}</b>`:''}${cr.id?`<span class="corlin">${k===0?'<br>':''}<i style="background:${esc(cr.hex||'#ccc')}"></i>${esc(cr.nome)}</span>`:''}</span></div></td>
-    ${TAMS.map(t=>{if(!(p.tamanhos||TAM).includes(t))return '<td></td>';const v=q(p.id,cr.id,t);return `<td style="text-align:center"><input type="number" min="0" inputmode="numeric" data-t="${t}" data-orig="${v}" value="${v}" class="${v<=0?'zero':v<=2?'baixo':''}" aria-label="${esc(p.nome)} ${esc(cr.nome)} tamanho ${t}"></td>`}).join('')}
-    ${k===0?`<td class="num" rowspan="${cs.length}"><input class="preco" inputmode="numeric" data-preco data-orig="${p.preco_centavos}" value="${(p.preco_centavos/100).toLocaleString('pt-BR',{minimumFractionDigits:2})}" aria-label="Preço ${esc(p.nome)}"></td>
-    <td style="text-align:center" rowspan="${cs.length}"><label class="sw" title="Mostrar à venda"><input type="checkbox" data-ativo data-orig="${p.ativo}" ${p.ativo?'checked':''}><span></span></label></td>`:''}</tr>`).join('')};
-  c.innerHTML=`<style>.est tr.ini td{border-top:2px solid #000}.corlin{font-size:12px;display:inline-flex;align-items:center;gap:5px}.corlin i{width:12px;height:12px;border-radius:50%;display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}</style>
+  const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+  const grupo=p=>{const cs=(p.cores||[]).length?p.cores:[{id:'',nome:''}];const tams=p.tamanhos||TAM;
+    const totT=t=>cs.reduce((s,cr)=>s+(tams.includes(t)?q(p.id,cr.id,t):0),0);const tot=TAMS.reduce((s,t)=>s+totT(t),0);
+    const aberto=estAbertos.has(p.id);
+    const busca=norm([p.nome,p.categoria,...cs.map(c=>c.nome)].join(' '));
+    return `<tbody class="grp${aberto?' aberto':''}" data-grp="${p.id}" data-busca="${esc(busca)}">
+    <tr class="sum"><td><button type="button" class="tog" data-tog aria-expanded="${aberto}" title="Mostrar/recolher cores"><span class="seta">▸</span><div class="prod"><img src="${img(p.id,cs[0].id)}" alt="" onerror="this.style.visibility='hidden'"><span><b>${esc(p.nome)}</b><span class="corlin"><br>${cs.filter(c=>c.id).map(c=>`<i style="background:${esc(c.hex||'#ccc')}" title="${esc(c.nome)}"></i>`).join('')} ${cs[0].id?`${cs.length} cor${cs.length>1?'es':''} · `:''}<span data-tot>${tot}</span> peça(s)</span></span></div></button></td>
+    ${TAMS.map(t=>tams.includes(t)?`<td class="tt" data-tt="${t}">${totT(t)}</td>`:'<td></td>').join('')}
+    <td class="num"><input class="preco" inputmode="numeric" data-preco data-orig="${p.preco_centavos}" value="${(p.preco_centavos/100).toLocaleString('pt-BR',{minimumFractionDigits:2})}" aria-label="Preço ${esc(p.nome)}"></td>
+    <td style="text-align:center"><label class="sw" title="Mostrar à venda"><input type="checkbox" data-ativo data-orig="${p.ativo}" ${p.ativo?'checked':''}><span></span></label></td></tr>
+    ${cs.map(cr=>`<tr class="cor" data-p="${p.id}" data-c="${esc(cr.id)}"><td><div class="prod sub"><img src="${img(p.id,cr.id)}" alt="" onerror="this.style.visibility='hidden'"><span class="corlin">${cr.id?`<i style="background:${esc(cr.hex||'#ccc')}"></i>${esc(cr.nome)}`:'Estoque'}</span></div></td>
+    ${TAMS.map(t=>{if(!tams.includes(t))return '<td></td>';const v=q(p.id,cr.id,t);return `<td style="text-align:center"><input type="number" min="0" inputmode="numeric" data-t="${t}" data-orig="${v}" value="${v}" class="${v<=0?'zero':v<=2?'baixo':''}" aria-label="${esc(p.nome)} ${esc(cr.nome)} tamanho ${t}"></td>`}).join('')}
+    <td></td><td></td></tr>`).join('')}</tbody>`};
+  c.innerHTML=`<style>.est tbody.grp{border-top:2px solid #000}.est tr.cor{display:none;background:#fafaf8}.est tbody.aberto tr.cor{display:table-row}
+  .est .tog{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%}.est .tog:focus-visible{outline:2px solid #000;outline-offset:2px}
+  .est .seta{display:inline-block;width:14px;transition:transform .15s;font-size:13px}.est tbody.aberto .seta{transform:rotate(90deg)}
+  .est td.tt{text-align:center;font-weight:700;color:#555}.est .prod.sub{padding-left:22px}.est .prod.sub img{width:32px}
+  .corlin{font-size:12px;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}.corlin i{width:12px;height:12px;border-radius:50%;display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+  .estbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.estbar input[type=search]{flex:1;min-width:220px;height:40px;padding:0 12px}
+  .est tbody.grp[hidden]{display:none}</style>
   <div class="head"><h1 class="anton">Estoque e preços</h1><span class="mut">${total} peça(s) no total</span></div>
   <div class="filtros" style="margin-bottom:12px"><button class="${!filtroDrop?'on':''}" data-drop="">Todos</button>${drops.map(d=>`<button class="${filtroDrop===d?'on':''}" data-drop="${esc(d)}">${esc(d)}</button>`).join('')}</div>
-  <div class="box scroll"><table class="est"><thead><tr><th>Produto / cor</th>${TAMS.map(t=>`<th style="text-align:center">${t}</th>`).join('')}<th class="num">Preço (R$)</th><th style="text-align:center">À venda</th></tr></thead><tbody>
-  ${lista.map(linhas).join('')}
-  </tbody></table></div>
-  <p class="mut" style="font-size:13px">Estoque por cor e tamanho. Vermelho = zerado (no site aparece "esgotado" nessa cor/tamanho assim que vocês lançarem o estoque) · Laranja = 1 ou 2 peças. Baixa sozinho quando um pagamento é confirmado.</p>
+  <div class="estbar"><input type="search" id="est-busca" placeholder="Pesquisar produto, coleção ou cor…" value="${esc(estBusca)}" autocomplete="off"><button class="btn out sm" type="button" id="est-abrir">Expandir tudo</button><button class="btn out sm" type="button" id="est-fechar">Recolher tudo</button></div>
+  <div class="box scroll"><table class="est"><thead><tr><th>Produto / cor</th>${TAMS.map(t=>`<th style="text-align:center">${t}</th>`).join('')}<th class="num">Preço (R$)</th><th style="text-align:center">À venda</th></tr></thead>
+  ${lista.map(grupo).join('')}
+  </table><p class="mut" id="est-vazio" style="display:none;padding:16px">Nenhum produto encontrado.</p></div>
+  <p class="mut" style="font-size:13px">Clique no produto para abrir as cores e lançar o estoque. Vermelho = zerado (no site aparece "esgotado" nessa cor/tamanho assim que vocês lançarem o estoque) · Laranja = 1 ou 2 peças. Baixa sozinho quando um pagamento é confirmado.</p>
   <div class="salvarbar hide" id="barra"><span id="barra-txt"></span><span style="display:flex;gap:8px"><button class="btn out sm" id="descartar">Descartar</button><button class="btn sm" id="salvar" style="border-color:#fff">Salvar alterações</button></span></div>`;
+  const grps=[...c.querySelectorAll('tbody.grp')];
+  const abrir=(g,on)=>{g.classList.toggle('aberto',on);g.querySelector('[data-tog]').setAttribute('aria-expanded',on);on?estAbertos.add(g.dataset.grp):estAbertos.delete(g.dataset.grp)};
+  c.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>{const g=b.closest('tbody');abrir(g,!g.classList.contains('aberto'))});
+  $('#est-abrir').onclick=()=>grps.filter(g=>!g.hidden).forEach(g=>abrir(g,true));
+  $('#est-fechar').onclick=()=>grps.forEach(g=>abrir(g,false));
+  const filtrar=()=>{estBusca=$('#est-busca').value;const ts=norm(estBusca).split(/\s+/).filter(Boolean);let n=0;
+    grps.forEach(g=>{const ok=ts.every(t=>g.dataset.busca.includes(t));g.hidden=!ok;if(ok)n++});$('#est-vazio').style.display=n?'none':'block'};
+  $('#est-busca').oninput=filtrar;filtrar();
+  const somar=g=>{let tot=0;g.querySelectorAll('[data-tt]').forEach(td=>{let s=0;g.querySelectorAll(`input[data-t="${td.dataset.tt}"]`).forEach(i=>s+=Math.max(0,Number(i.value||0)));td.textContent=s;tot+=s});const e=g.querySelector('[data-tot]');if(e)e.textContent=tot};
   const mudou=()=>{let n=0;c.querySelectorAll('[data-orig]').forEach(i=>{const v=i.type==='checkbox'?String(i.checked):i.dataset.preco!==undefined?String(centVal(i.value)):String(Number(i.value||0));if(v!==i.dataset.orig)n++});
     $('#barra').classList.toggle('hide',!n);$('#barra-txt').textContent=`${n} alteração(ões) não salvas`};
   c.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{if(!$('#barra').classList.contains('hide')&&!confirm('Há alterações não salvas. Trocar de drop mesmo assim?'))return;filtroDrop=b.dataset.drop;estoque()});
-  c.querySelectorAll('input[data-t]').forEach(i=>i.oninput=()=>{const v=Number(i.value||0);i.className=v<=0?'zero':v<=2?'baixo':'';mudou()});
+  c.querySelectorAll('input[data-t]').forEach(i=>i.oninput=()=>{const v=Number(i.value||0);i.className=v<=0?'zero':v<=2?'baixo':'';somar(i.closest('tbody'));mudou()});
   c.querySelectorAll('[data-preco]').forEach(i=>{i.oninput=()=>{centMask(i);mudou()};i.onfocus=()=>i.select()});
   c.querySelectorAll('[data-ativo]').forEach(i=>i.onchange=mudou);
   $('#descartar').onclick=estoque;
@@ -492,7 +516,10 @@ async function estoque(){
     for(const tr of c.querySelectorAll('tr[data-p]')){
       const id=tr.dataset.p,cor=tr.dataset.c||'';
       for(const i of tr.querySelectorAll('input[data-t]')){const v=Math.max(0,Math.floor(Number(i.value||0)));if(String(v)!==i.dataset.orig)ups.push({produto_id:id,cor,tamanho:i.dataset.t,quantidade:v})}
-      const pi=tr.querySelector('[data-preco]'),ai=tr.querySelector('[data-ativo]');if(!pi||!ai)continue;const pc=centVal(pi.value);
+    }
+    for(const g of c.querySelectorAll('tbody.grp')){
+      const id=g.dataset.grp;
+      const pi=g.querySelector('[data-preco]'),ai=g.querySelector('[data-ativo]');if(!pi||!ai)continue;const pc=centVal(pi.value);
       if(String(pc)!==pi.dataset.orig||String(ai.checked)!==ai.dataset.orig){
         if(pc<100){erro={message:'Preço mínimo é R$ 1,00'};continue}
         const {error}=await sb.from('produtos').update({preco_centavos:pc,ativo:ai.checked}).eq('id',id);if(error)erro=error}
