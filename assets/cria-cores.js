@@ -34,9 +34,15 @@
     var mapa={};p.cores.forEach(function(c){c.fotos.forEach(function(f,k){mapa[abs(f)]=k})});
     (p.fotos||[]).forEach(function(f,k){if(!(abs(f) in mapa))mapa[abs(f)]=k});
     raiz.querySelectorAll("img").forEach(function(img){
-      var k=mapa[abs(img.getAttribute("src"))];if(k===undefined)return;
+      var k=img.dataset.criaK!==undefined?+img.dataset.criaK:mapa[abs(img.getAttribute("src"))];if(k===undefined)return;
+      img.dataset.criaK=k;
       var novo=cor.fotos[k]||cor.fotos[0];if(novo&&abs(img.getAttribute("src"))!==abs(novo))img.setAttribute("src",novo);
+      // cor com menos fotos: esconde as posições que sobram (miniatura e foto grande)
+      var caixa=img.closest(".lj-pd__miniaturas button")||img.closest(".lj-pd__foto");
+      if(caixa){var sobra=k>=cor.fotos.length;caixa.style.display=sobra?"none":"";
+        if(sobra&&caixa.classList.contains("is-on")){var m=raiz.querySelector(".lj-pd__miniaturas button");if(m)m.click()}}
     });
+    var mini=raiz.querySelector(".lj-pd__miniaturas");if(mini)mini.style.display=cor.fotos.length>1?"":"none";
   }
 
   function aplicar(raiz){
