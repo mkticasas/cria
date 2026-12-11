@@ -13,8 +13,11 @@ const AB=new URL("../",document.currentScript.src).href;
 const CDN="https://dcdn-us.mitiendanube.com/stores/008/516/662/";
 const img=u=>!u?"":u.startsWith("./")?AB+u.slice(2):u.startsWith("http")?u:CDN+"products/"+u+"-640-0.webp";
 let P=[{"id": "0", "nome": "Camiseta Oversized Eu Sou Cris", "preco": 149.9, "fotos": ["./assets/fotos/u-cris.jpg", "./assets/fotos/b-cris.jpg"], "slug": "oversized-eu-sou-cris"}, {"id": "381620630", "nome": "Camiseta Oversized Cria Chinelo Preta", "preco": 149.9, "fotos": ["./assets/fotos/u-chineloPreta.jpg", "./assets/fotos/b-chineloPreta.jpg"], "slug": "oversized-cria-chinelo-preta"}, {"id": "381620859", "nome": "Camiseta Oversized Cria Azul Preta", "preco": 159.9, "fotos": ["./assets/fotos/u-azulPreta.jpg", "./assets/fotos/b-azulPreta.jpg"], "slug": "oversized-cria-azul-preta"}, {"id": "381621114", "nome": "Camiseta Oversized Verde Garrafa Estampada", "preco": 159.9, "fotos": ["./assets/fotos/u-verdeEstampada.jpg", "./assets/fotos/b-verdeEstampada.jpg"], "slug": "oversized-verde-garrafa-estampada"}, {"id": "381621563", "nome": "Camiseta Oversized Cria Preta", "preco": 139.9, "fotos": ["./assets/fotos/u-preta.jpg", "./assets/fotos/b-preta.jpg"], "slug": "oversized-cria-preta"}, {"id": "381618490", "nome": "Camiseta Oversized Cria Wave Off-white", "preco": 159.9, "fotos": ["./assets/fotos/u-wave.jpg", "./assets/fotos/b-wave.jpg"], "slug": "oversized-cria-wave-off-white"}, {"id": "381619278", "nome": "Camiseta Oversized Cria Estrela Verde Garrafa", "preco": 169.9, "fotos": ["./assets/fotos/u-estrela.jpg", "./assets/fotos/b-estrela.jpg"], "slug": "oversized-cria-estrela-verde-garrafa"}, {"id": "381619830", "nome": "Camiseta Oversized Cria Gótica Off-white", "preco": 149.9, "fotos": ["./assets/fotos/u-gotica.jpg", "./assets/fotos/b-gotica.jpg"], "slug": "oversized-cria-gotica-off-white"}, {"id": "381620179", "nome": "Camiseta Oversized Desacredita Não", "preco": 149.9, "fotos": ["./assets/fotos/u-desacredita.jpg", "./assets/fotos/b-desacredita.jpg"], "slug": "oversized-desacredita-nao"}, {"id": "381620395", "nome": "Camiseta Oversized Cria Chinelo Off-white", "preco": 149.9, "fotos": ["./assets/fotos/u-chineloOff.jpg", "./assets/fotos/b-chineloOff.jpg"], "slug": "oversized-cria-chinelo-off-white"}];
-const usarCat=c=>{if(c&&c.length)P=c.map(p=>({id:p.id,nome:p.nome,preco:p.preco,fotos:p.fotos,slug:p.slug,cores:p.cores||[]}))};
-usarCat(window.__CATALOGO);window.addEventListener("cria:catalogo",e=>{usarCat(e.detail);try{pintarBadge()}catch(_){}});
+let catReal=false;
+const usarCat=c=>{if(c&&c.length){P=c.map(p=>({id:p.id,nome:p.nome,preco:p.preco,fotos:p.fotos,slug:p.slug,cores:p.cores||[]}));catReal=true}};
+/* tira da sacola peças que saíram do catálogo (senão o contador mostra item que não aparece) */
+const limparCart=()=>{if(!catReal||typeof cart==="undefined")return;const n=cart.length;cart=cart.filter(i=>{const p=byId(i.id);if(!p)return false;if(i.c&&p.cores&&p.cores.length&&!p.cores.some(x=>x.id===i.c))i.c=p.cores[0].id;return true});if(cart.length!==n)salvarCart()};
+usarCat(window.__CATALOGO);window.addEventListener("cria:catalogo",e=>{usarCat(e.detail);try{limparCart();pintarBadge();render()}catch(_){}});
 const byId=id=>P.find(p=>p.id===String(id));
 const brl=c=>"R$ "+(c/100).toFixed(2).replace(".",",").replace(/\B(?=(\d{3})+(?!\d))/g,".");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -53,7 +56,7 @@ const aoEntrar=async(u)=>{
   const {data:sac}=await sb.from("sacolas").select("itens").eq("user_id",u.id).maybeSingle();
   /* junta a sacola do navegador com a do perfil */
   (sac?.itens||[]).forEach(i=>{const j=cart.find(x=>x.id===i.id&&x.t===i.t&&(x.c||"")===(i.c||""));j?j.q=Math.min(10,Math.max(j.q,i.q)):cart.push(i)});
-  salvarCart();render();
+  limparCart();salvarCart();render();
 };
 
 /* ---------- CSS ---------- */
@@ -502,6 +505,7 @@ const render=()=>{
 /* ---------- ganchos no site ---------- */
 const pintarBadge=()=>{document.querySelectorAll('a[aria-label="Sacola"]').forEach(a=>{a.classList.add("cs-badge");a.setAttribute("data-n",qtdTotal())});
   document.querySelectorAll('a[aria-label="Minha conta"]').forEach(a=>a.setAttribute("title",user?"Minha conta":"Entrar"))};
+try{limparCart()}catch(_){}
 new MutationObserver(()=>{const a=document.querySelector('a[aria-label="Sacola"]');if(a&&a.getAttribute("data-n")!==String(qtdTotal()))pintarBadge()}).observe(document.documentElement,{childList:true,subtree:true});
 
 document.addEventListener("click",e=>{
