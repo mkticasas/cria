@@ -17,8 +17,6 @@ const byId=id=>P.find(p=>p.id===id);
    src: arquivo do vídeo vertical (9:16, .mp4) · quem: @ do influenciador · produto: código do produto do vídeo */
 const VIDEOS=[
  {src:"./assets/videos/p2.mp4?v=2",poster:"./assets/videos/p2.jpg",quem:"Ensaio de agosto",produto:"d2-03",cor:"off"},
- {src:"./assets/videos/p3.mp4?v=2",poster:"./assets/videos/p3.jpg?v=2",quem:"Ensaio de agosto",produto:"d1-02",cor:"off"},
- {src:"./assets/videos/p4.mp4?v=2",poster:"./assets/videos/p4.jpg?v=2",quem:"Ensaio de agosto",produto:"d2-05",cor:"preta"}
 ];
 const CARDS=[
  {t:"Oversized",cor:"todas",img:{src:"./assets/fotos/c1.jpg?v=2",alt:"Rapaz de camiseta Inefável cinza."}},
