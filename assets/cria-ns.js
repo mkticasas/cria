@@ -24,9 +24,9 @@ const VIDEOS=[
  {src:"./assets/videos/v6.mp4",quem:"Influenciador 6",produto:"381621114"}
 ];
 const CARDS=[
- {t:"Oversized",cor:"todas",img:{src:"./assets/fotos/c1.jpg",alt:"Rapaz de camiseta Inefável cinza."}},
- {t:"Verde garrafa",cor:"verde",img:{src:"./assets/fotos/c2.jpg",alt:"Moça de camiseta verde Estrela."}},
- {t:"Off-white",cor:"off",img:{src:"./assets/fotos/c3.jpg",alt:"Rapaz de camiseta off-white Cria do Corre."}}
+ {t:"Oversized",cor:"todas",img:{src:"./assets/fotos/c1.jpg?v=2",alt:"Rapaz de camiseta Inefável cinza."}},
+ {t:"Verde garrafa",cor:"verde",img:{src:"./assets/fotos/c2.jpg?v=2",alt:"Moça de camiseta verde Estrela."}},
+ {t:"Off-white",cor:"off",img:{src:"./assets/fotos/c3.jpg?v=2",alt:"Rapaz de camiseta off-white Cria do Corre."}}
 ];
 const minP=c=>Math.min(...P.filter(p=>c==="todas"||p.cor===c).map(p=>p.preco));
 const tee=hex=>`<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M70 22l-48 22 12 38 22-8v108h88V74l22 8 12-38-48-22c-4 14-16 22-30 22S74 36 70 22z" fill="${hex}" stroke="#0003" stroke-width="2"/></svg>`;

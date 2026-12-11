@@ -117,3 +117,45 @@
     var raiz=box.closest(".lj-modal,.lj-pd");if(raiz)aplicar(raiz);
   },true);
 })();
+
+// Clicar e arrastar com o mouse para deslizar a galeria "Das ruas" e os carrosséis de produtos
+(function(){
+  var SEL=".cria-pv__fila,.lj-carrossel";
+  var st=document.createElement("style");
+  st.textContent=
+    "@media (hover:hover) and (pointer:fine){.cria-pv__fila,.lj-carrossel{cursor:grab}"+
+    ".cria-arrastando,.cria-arrastando *{cursor:grabbing!important;user-select:none}"+
+    ".cria-arrastando{scroll-snap-type:none!important;scroll-behavior:auto!important}"+
+    ".cria-arrastando img{pointer-events:none}}"+
+    ".cria-pv__fila{scrollbar-width:auto}"+
+    ".cria-pv__fila::-webkit-scrollbar{height:10px}"+
+    ".cria-pv__fila::-webkit-scrollbar-track{background:#e6e6e6;border-radius:10px}"+
+    ".cria-pv__fila::-webkit-scrollbar-thumb{background:#000;border-radius:10px;cursor:grab}";
+  document.head.appendChild(st);
+  var el=null,x0=0,s0=0,mexeu=false,ultX=0,ultT=0,vel=0;
+  document.addEventListener("pointerdown",function(e){
+    if(e.pointerType!=="mouse"||e.button!==0)return;
+    var alvo=e.target.closest&&e.target.closest(SEL);if(!alvo)return;
+    if(e.target.closest("button,input,select,textarea"))return;
+    // clique na própria barra de rolagem: deixa o navegador cuidar
+    var r=alvo.getBoundingClientRect();if(e.clientY>r.top+alvo.clientHeight)return;
+    el=alvo;x0=ultX=e.clientX;s0=el.scrollLeft;mexeu=false;vel=0;ultT=performance.now();
+  });
+  document.addEventListener("pointermove",function(e){
+    if(!el)return;var dx=e.clientX-x0;
+    if(!mexeu&&Math.abs(dx)<5)return;
+    if(!mexeu){mexeu=true;el.classList.add("cria-arrastando");el.dispatchEvent(new Event("pointerenter"))}
+    el.scrollLeft=s0-dx;var t=performance.now();vel=(e.clientX-ultX)/Math.max(1,t-ultT);ultX=e.clientX;ultT=t;
+    e.preventDefault();
+  });
+  function soltar(){
+    if(!el)return;var a=el;el=null;if(!mexeu)return;
+    var ini=a.scrollLeft,alvo=ini-vel*250;a.classList.remove("cria-arrastando");a.scrollLeft=ini;
+    a.scrollTo({left:alvo,behavior:"smooth"});
+    // evita abrir o produto ao terminar um arraste
+    var bloq=function(ev){ev.preventDefault();ev.stopPropagation()};
+    a.addEventListener("click",bloq,{capture:true,once:true});setTimeout(function(){a.removeEventListener("click",bloq,true)},50);
+  }
+  document.addEventListener("pointerup",soltar);document.addEventListener("pointercancel",soltar);
+  document.addEventListener("dragstart",function(e){if(e.target.closest&&e.target.closest(SEL))e.preventDefault()});
+})();
