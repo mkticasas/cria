@@ -16,7 +16,9 @@ const byId=id=>P.find(p=>p.id===id);
 /* VÍDEOS DOS INFLUENCIADORES
    src: arquivo do vídeo vertical (9:16, .mp4) · quem: @ do influenciador · produto: código do produto do vídeo */
 const VIDEOS=[
- {src:"./assets/videos/p2.mp4?v=2",poster:"./assets/videos/p2.jpg",quem:"Ensaio de agosto",produto:"d2-03",cor:"off"},
+ {src:"./assets/videos/ddd.mp4",poster:"./assets/videos/ddd.jpg",quem:"Ensaio de agosto",produto:"d3-03"},
+ {src:"./assets/videos/dasruas.mp4",poster:"./assets/videos/dasruas.jpg",quem:"Ensaio de agosto",produto:"d3-04"},
+ {src:"./assets/videos/p2.mp4?v=2",poster:"./assets/videos/p2.jpg",quem:"Ensaio de agosto",produto:"d2-03",cor:"off"}
 ];
 const CARDS=[
  {t:"Oversized",cor:"todas",img:{src:"./assets/fotos/c1.jpg?v=2",alt:"Rapaz de camiseta Inefável cinza."}},
@@ -114,6 +116,8 @@ const CSS=`
 .ns-tm button[aria-pressed=true]{background:#000;color:#fff;border-color:#000}
 .ns-buy{border:0;background:#000;color:#fff;font-weight:700;padding:0 16px;min-height:40px;cursor:pointer;border-radius:20px}
 .ns-buy:hover{background:var(--verde,#1f4a40)}
+.ns-ver{display:inline-block;margin-top:4px;font-size:13px;font-weight:700;color:#000;text-decoration:underline;text-underline-offset:3px}
+.ns-ver:hover{color:var(--verde,#1f4a40)}
 .ns-err{font-size:12px;color:#b3261e;font-weight:600;min-height:0}
 `;
 
@@ -168,7 +172,7 @@ function abrir(i){
   <div class="ns-top"><span>${esc(v.quem)}</span><span style="display:flex;gap:6px">${v.src?'<button type="button" data-ns-snd aria-label="Ativar som">🔇</button>':""}<button type="button" data-ns-x aria-label="Fechar vídeo">×</button></span></div>
   ${v.src?`<video id="ns-v" src="${esc(fx(v.src))}" autoplay muted playsinline></video>`:`<div class="ns-ph"><div>${p?tee(CORES[p.cor]):""}<p style="margin:10px 0 0;font-weight:700">Aqui entra o vídeo vertical do influenciador</p><p style="margin:4px 0 0;opacity:.7;font-size:13px">Exemplo — envie o vídeo e eu coloco</p></div></div>`}
   <button class="ns-nav l" type="button" data-ns-pv="-1" aria-label="Vídeo anterior"></button><button class="ns-nav r" type="button" data-ns-pv="1" aria-label="Próximo vídeo"></button>
-  ${p?`<div class="ns-prod"><div class="ns-prod-top">${pimg(p,v.cor)}<span>${esc(p.nome)}${(()=>{const c=(p.cores||[]).find(x=>x.id===v.cor);return c&&p.cores.length>1?" · "+esc(c.nome):""})()}<br><b>${brl(p.preco)}</b></span></div>
+  ${p?`<div class="ns-prod"><div class="ns-prod-top">${pimg(p,v.cor)}<span>${esc(p.nome)}${(()=>{const c=(p.cores||[]).find(x=>x.id===v.cor);return c&&p.cores.length>1?" · "+esc(c.nome):""})()}<br><b>${brl(p.preco)}</b><br><a class="ns-ver" href="${esc(AB+"produto/"+(p.slug||""))}" data-ns-ir>Ir para o produto ›</a></span></div>
    <form action="${LOJA}/comprar/" method="post" target="_blank" id="ns-f">
     <input type="hidden" name="add_to_cart" value="${esc(p.id)}"><input type="hidden" name="variation[0]" id="ns-tv" value=""><input type="hidden" name="quantity" value="1">
     <div class="ns-tm" role="group" aria-label="Tamanho">${["P","M","G","GG"].map(t=>`<button type="button" data-ns-t="${t}" aria-pressed="false">${t}</button>`).join("")}</div>
@@ -188,6 +192,7 @@ function fechar(){clearInterval(timer);pl.innerHTML="";pl.classList.remove("on")
 function clique(e){
  const t=e.target;
  if(t.closest("[data-ns-x]")||t===pl){fechar();return}
+ const ir=t.closest("[data-ns-ir]");if(ir){e.preventDefault();const url=ir.getAttribute("href");fechar();try{history.pushState({},"",url);window.dispatchEvent(new PopStateEvent("popstate",{state:history.state}));window.scrollTo(0,0);setTimeout(()=>{if(!document.querySelector(".lj-pd"))location.href=url},900)}catch(_){location.href=url}return}
  const pv=t.closest("[data-ns-pv]");if(pv){abrir(vi+ +pv.dataset.nsPv);return}
  const s=t.closest("[data-ns-snd]");if(s){const v=pl.querySelector("#ns-v");v.muted=!v.muted;s.textContent=v.muted?"🔇":"🔊";return}
  const tb=t.closest("[data-ns-t]");if(tb){tam=tb.dataset.nsT;pl.querySelectorAll("[data-ns-t]").forEach(b=>b.setAttribute("aria-pressed",b===tb));pl.querySelector("#ns-tv").value=tam;pl.querySelector("#ns-e").textContent="";pausar();return}
