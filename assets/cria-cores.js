@@ -45,6 +45,16 @@
     var mini=raiz.querySelector(".lj-pd__miniaturas");if(mini)mini.style.display=cor.fotos.length>1?"":"none";
   }
 
+  // ao escolher uma cor, mostra a foto da peça (não a do ensaio)
+  function mostrarPeca(raiz,pid,cid){
+    var p=byId(pid);if(!p)return;var c=p.cores.find(function(x){return x.id===cid});if(!c)return;
+    var k=c.fotos.findIndex(function(f){return /assets\/produtos\//.test(f)});if(k<0)k=0;
+    setTimeout(function(){
+      var alvo=null;raiz.querySelectorAll(".lj-pd__miniaturas button").forEach(function(bt){var im=bt.querySelector("img");if(im&&+im.dataset.criaK===k)alvo=bt});
+      if(alvo&&alvo.getAttribute("aria-selected")!=="true")alvo.click();
+    },60);
+  }
+
   function aplicar(raiz){
     var inp=raiz.querySelector('[name="add_to_cart"]');if(!inp)return;
     var p=byId(inp.value);if(!p||!p.cores||!p.cores.length)return;
@@ -114,7 +124,7 @@
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest(".cria-cores [data-cor]");if(!b)return;
     e.preventDefault();var box=b.closest(".cria-cores");sel[box.dataset.id]=b.dataset.cor;box.dataset.k="";
-    var raiz=box.closest(".lj-modal,.lj-pd");if(raiz)aplicar(raiz);
+    var raiz=box.closest(".lj-modal,.lj-pd");if(raiz){aplicar(raiz);mostrarPeca(raiz,box.dataset.id,b.dataset.cor)}
   },true);
 })();
 
