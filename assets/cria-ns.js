@@ -21,11 +21,12 @@ const VIDEOS=[
  {src:"./assets/videos/p2.mp4?v=2",poster:"./assets/videos/p2.jpg",quem:"Ensaio de agosto",produto:"d2-03",cor:"off"}
 ];
 const CARDS=[
- {t:"Oversized",cor:"todas",img:{src:"./assets/fotos/c1.jpg?v=2",alt:"Rapaz de camiseta Inefável cinza."}},
- {t:"Verde garrafa",cor:"verde",img:{src:"./assets/fotos/c2.jpg?v=2",alt:"Moça de camiseta verde Estrela."}},
- {t:"Off-white",cor:"off",img:{src:"./assets/fotos/c3.jpg?v=2",alt:"Rapaz de camiseta off-white Cria do Corre."}}
+ {t:"Cria de Rua",cat:"Cria de Rua",img:{src:"./assets/fotos/c1.jpg?v=3",alt:"Rapaz de camiseta preta Don't Do Drugs."}},
+ {t:"Cria do Corre",cat:"Cria do Corre",img:{src:"./assets/fotos/c2.jpg?v=3",alt:"Rapaz de camiseta off-white Cria do Corre."}},
+ {t:"Cria de Fé",cat:"Cria de Fé",img:{src:"./assets/fotos/c3.jpg?v=3",alt:"Moça de camiseta bege Faith Over Fear."}},
+ {t:"Brasil com S",cat:"Brasil com S",img:{src:"./assets/fotos/c4.jpg?v=3",alt:"Moça de camiseta preta Se Custa Sua Paz."}}
 ];
-const minP=c=>{const ps=P.filter(p=>c==="todas"||p.cor===c||(p.cores||[]).some(x=>x.id===c));return Math.min(...(ps.length?ps:P).map(p=>p.preco))};
+const minP=c=>{const ps=P.filter(p=>c==="todas"||p.categoria===c||p.cor===c||(p.cores||[]).some(x=>x.id===c));return Math.min(...(ps.length?ps:P).map(p=>p.preco))};
 const tee=hex=>`<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M70 22l-48 22 12 38 22-8v108h88V74l22 8 12-38-48-22c-4 14-16 22-30 22S74 36 70 22z" fill="${hex}" stroke="#0003" stroke-width="2"/></svg>`;
 const pimg=(p0,cid)=>{const c=(p0.cores||[]).find(x=>x.id===cid)||(p0.cores||[])[0];const fs=c?c.fotos:p0.fotos;const f=(fs||[]).find(x=>/assets\/produtos\//.test(x))||(fs||[])[0]||p0.fotos[1]||p0.fotos[0];
  const u=!f?"":/^https?:/.test(f)?f:f.startsWith(".")?fx(f):/^assets\//.test(f)?AB+f:foto(f);
@@ -41,7 +42,7 @@ const CSS=`
 .ns-h{color:#fff;margin-bottom:clamp(20px,3vw,36px)}
 .ns-h h2{margin:0;font:400 clamp(34px,4.2vw,56px)/1 Anton,sans-serif;text-transform:uppercase}
 .ns-h p{margin:8px 0 0;color:#cfcfcf;font-size:15px}
-.ns-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2vw,24px)}
+.ns-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,2vw,24px)}
 .ns-cc{position:relative;aspect-ratio:9/10;overflow:hidden;color:#fff;display:flex;flex-direction:column;justify-content:end;align-items:center;text-align:center;padding:22px 14px;text-decoration:none;background:linear-gradient(160deg,#3a3a3a,#111)}
 .ns-cc .ns-art{position:absolute;inset:0}
 .ns-cc .ns-art svg{position:absolute;width:70%;left:15%;top:6%;filter:drop-shadow(0 18px 22px #0007);transition:transform .5s}
@@ -51,9 +52,9 @@ const CSS=`
 .ns-cc::after{content:"";position:absolute;inset:38% 0 0;background:linear-gradient(transparent,#000d)}
 .ns-cc,.ns-cc:hover,.ns-cc:visited{color:#fff!important;text-decoration:none!important}
 .ns-cc>span:not(.ns-art){position:relative;z-index:2;color:#fff}
-.ns-t{font:400 clamp(24px,2.6vw,36px)/1 Anton,sans-serif;text-transform:uppercase}
+.ns-t{font:400 clamp(22px,2.1vw,32px)/1 Anton,sans-serif;text-transform:uppercase}
 .ns-s{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-top:8px;opacity:.85}
-.ns-p{font:400 clamp(34px,4vw,56px)/1 Anton,sans-serif;margin:2px 0 14px}
+.ns-p{font:400 clamp(30px,3.1vw,46px)/1 Anton,sans-serif;margin:2px 0 14px}
 .ns-shop{border:1.5px solid #fff;padding:0 16px;min-height:36px;display:inline-flex;align-items:center;font-weight:700;font-size:13px;letter-spacing:.14em;transition:background .2s,color .2s}
 .ns-cc:hover .ns-shop{background:#fff;color:#000}
 .ns-w{max-width:1300px;margin:0 auto;padding:0 16px}
@@ -131,9 +132,9 @@ if(window.__CATALOGO&&window.__CATALOGO.length)P=window.__CATALOGO.map(p=>({...p
    <div class="ns-bg" aria-hidden="true"><svg viewBox="0 0 1400 900"><defs><path id="ns-lg" fill-rule="evenodd" d="${LOGO}"/></defs>${uses}</svg></div>
    <div class="ns-in">
     <div class="ns-h"><h2 id="ns-t">Coleção Cria</h2><p>O melhor do streetwear de Rio Preto, direto pra você.</p></div>
-    <div class="ns-cards">${CARDS.map(c=>`<a class="ns-cc" href="#" data-ns-shop>
-      <span class="ns-art">${tee(c.cor==="todas"?"#151515":CORES[c.cor])}${c.img?`<img src="${esc(c.img.src?fx(c.img.src):look(c.img.id))}" alt="${esc(c.img.alt)}" onerror="this.remove()">`:""}</span>
-      <span class="ns-t">${esc(c.t)}</span><span class="ns-s">A partir de</span><span class="ns-p">${brl(minP(c.cor))}</span><span class="ns-shop">SHOP ›</span></a>`).join("")}</div>
+    <div class="ns-cards">${CARDS.filter(c=>!c.cat||P.some(p=>p.categoria===c.cat)).map(c=>`<a class="ns-cc" href="${esc(AB+"produtos?categoria="+encodeURIComponent(c.cat||""))}" data-ns-shop="${esc(c.cat||"")}">
+      <span class="ns-art">${tee("#151515")}${c.img?`<img src="${esc(c.img.src?fx(c.img.src):look(c.img.id))}" alt="${esc(c.img.alt)}" onerror="this.remove()">`:""}</span>
+      <span class="ns-t">${esc(c.t)}</span><span class="ns-s">A partir de</span><span class="ns-p">${brl(minP(c.cat||"todas"))}</span><span class="ns-shop">SHOP ›</span></a>`).join("")}</div>
    </div>
   </div>
   <div class="ns-w">
@@ -153,7 +154,7 @@ if(window.__CATALOGO&&window.__CATALOGO.length)P=window.__CATALOGO.map(p=>({...p
  }else vids.forEach(v=>v.play().catch(()=>{}));
  host.addEventListener("click",e=>{
   const s=e.target.closest("[data-ns-shop]");
-  if(s){e.preventDefault();const a=document.querySelector('.lj-links a[href$="/produtos"]')||document.querySelector('a[href$="/produtos"]');if(a){a.click();window.scrollTo(0,0)}return}
+  if(s){e.preventDefault();const url=s.getAttribute("href");try{history.pushState({},"",url);window.dispatchEvent(new PopStateEvent("popstate",{state:history.state}));window.scrollTo(0,0)}catch(_){location.href=url}return}
   const r=e.target.closest("[data-ns-row]");if(r){row.scrollBy({left:+r.dataset.nsRow*row.clientWidth*.9,behavior:"smooth"});return}
   const v=e.target.closest("[data-ns-v]");if(v)abrir(+v.dataset.nsV);
  });
