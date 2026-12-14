@@ -21,9 +21,9 @@ const VIDEOS=[
  {src:"./assets/videos/p2.mp4?v=2",poster:"./assets/videos/p2.jpg",quem:"Ensaio de agosto",produto:"d2-03",cor:"off"}
 ];
 const CARDS=[
- {t:"Cria de Rua",cat:"Cria de Rua",img:{src:"./assets/fotos/c1.jpg?v=3",alt:"Rapaz de camiseta preta Don't Do Drugs."}},
- {t:"Cria do Corre",cat:"Cria do Corre",img:{src:"./assets/fotos/c2.jpg?v=3",alt:"Rapaz de camiseta off-white Cria do Corre."}},
- {t:"Cria de Fé",cat:"Cria de Fé",img:{src:"./assets/fotos/c3.jpg?v=3",alt:"Moça de camiseta bege Faith Over Fear."}},
+ {t:"Drop Vol. 1",cat:"Drop Vol. 1",img:{src:"./assets/fotos/c3.jpg?v=3",alt:"Moça de camiseta bege Faith Over Fear."}},
+ {t:"Drop Vol. 2",cat:"Drop Vol. 2",img:{src:"./assets/fotos/c2.jpg?v=3",alt:"Rapaz de camiseta off-white Cria do Corre."}},
+ {t:"Drop Vol. 3",cat:"Drop Vol. 3",img:{src:"./assets/fotos/c1.jpg?v=3",alt:"Rapaz de camiseta preta Don't Do Drugs."}},
  {t:"Brasil com S",cat:"Brasil com S",img:{src:"./assets/fotos/c4.jpg?v=3",alt:"Moça de camiseta preta Se Custa Sua Paz."}}
 ];
 const minP=c=>{const ps=P.filter(p=>c==="todas"||p.categoria===c||p.cor===c||(p.cores||[]).some(x=>x.id===c));return Math.min(...(ps.length?ps:P).map(p=>p.preco))};
