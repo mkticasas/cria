@@ -141,6 +141,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafaf8}
       <button data-aba="produtos">Produtos</button>
       <button data-aba="estoque">Estoque</button>
       <button data-aba="clientes">Clientes</button>
+      <button data-aba="cupons">Cupons</button>
     </nav>
     <span id="aovivo" class="aovivo" title="Conectando…"><i></i><b>ao vivo</b></span>
     <button class="sino" id="sino" title="Avisar com notificação do navegador" aria-label="Ativar notificações de pedidos">🔔</button>
@@ -216,11 +217,165 @@ $('#f-login').addEventListener('submit',async e=>{
 });
 $('#sair').onclick=async()=>{if(canal){sb.removeChannel(canal);canal=null}await sb.auth.signOut();location.hash='';entrar(null)};
 
+/* ---------- cupons / influenciadores ---------- */
+let cupons=[],cupomPer={de:'',ate:''},cupomBusca='';
+const dataBR=d=>d?d.split('-').reverse().join('/'):'';
+const descCupom=c=>c.tipo==='percentual'?`${c.valor}% off`:`${brl(c.valor)} off`;
+const comissaoTxt=c=>c.comissao_valor?(c.comissao_tipo==='fixo'?`${brl(c.comissao_valor)} por compra`:`${c.comissao_valor}% das vendas`):'sem comissão';
+const situacao=c=>{const h=new Date().toISOString().slice(0,10);
+  if(!c.ativo)return ['Pausado','cancelado'];if(c.fim&&c.fim<h)return ['Expirado','cancelado'];if(c.inicio&&c.inicio>h)return ['Agendado','aguardando'];return ['Ativo','entregue']};
+async function telaCupons(){
+  const c=$('#conteudo');c.innerHTML='<p class="mut">Carregando…</p>';
+  const [{data:lista,error:e1},{data:rel,error:e2},{data:geral},{data:pags}]=await Promise.all([
+    sb.from('cupons').select('*').order('criado_em',{ascending:false}),
+    sb.rpc('relatorio_cupons',{p_de:cupomPer.de||null,p_ate:cupomPer.ate||null}),
+    sb.rpc('relatorio_cupons',{p_de:null,p_ate:null}),
+    sb.from('cupom_pagamentos').select('*').order('pago_em',{ascending:false})]);
+  if(e1||e2){c.innerHTML=`<p class="err">Erro ao carregar cupons: ${esc((e1||e2).message)}</p>`;return}
+  cupons=lista||[];
+  const R=Object.fromEntries((rel||[]).map(r=>[r.codigo,r])),G=Object.fromEntries((geral||[]).map(r=>[r.codigo,r]));
+  const tot=k=>(rel||[]).reduce((s,r)=>s+Number(r[k]||0),0);
+  const saldo=cod=>{const g=G[cod];return g?Number(g.comissao_centavos)-Number(g.pago_centavos):0};
+  const saldoTot=Object.keys(G).reduce((s,k)=>s+Math.max(0,saldo(k)),0);
+  c.innerHTML=`<div class="head"><h1 class="anton">Cupons</h1><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn out sm" id="cp-csv">Baixar relatório (CSV)</button><button class="btn sm" id="cp-novo">+ Novo cupom</button></span></div>
+  <form class="per" id="cp-per"><label>De<input type="date" name="de" value="${cupomPer.de}"></label><label>Até<input type="date" name="ate" value="${cupomPer.ate}"></label>
+    <button class="btn out sm" type="submit">Filtrar período</button>${cupomPer.de||cupomPer.ate?'<button class="btn out sm" type="button" id="cp-limpa">Todo o período</button>':''}
+    <input type="search" id="cp-busca" placeholder="Pesquisar cupom ou influenciador…" value="${esc(cupomBusca)}" style="flex:1;min-width:200px;height:36px;padding:0 10px"></form>
+  <div class="kpis">
+    <div class="kpi"><small>Compras com cupom</small><b>${tot('compras')}</b><span>${tot('pecas')} peças</span></div>
+    <div class="kpi"><small>Vendido com cupom</small><b>${brl(tot('vendido_centavos'))}</b><span>já com desconto, sem frete</span></div>
+    <div class="kpi"><small>Desconto concedido</small><b>${brl(tot('desconto_centavos'))}</b><span>no período</span></div>
+    <div class="kpi"><small>A pagar aos influenciadores</small><b>${brl(saldoTot)}</b><span>comissão gerada − já pago (total)</span></div>
+  </div>
+  <div class="box scroll"><table><thead><tr><th>Cupom</th><th>Influenciador</th><th>Desconto</th><th>Comissão</th><th class="num">Compras</th><th class="num">Vendido</th><th class="num">Comissão</th><th class="num">Pago</th><th class="num">Saldo a pagar</th><th>Situação</th></tr></thead><tbody>
+  ${cupons.length?cupons.map(cp=>{const r=R[cp.codigo]||{},[st,cl]=situacao(cp),sd=saldo(cp.codigo);
+    return `<tr class="click" tabindex="0" data-cp="${esc(cp.codigo)}" data-busca="${esc((cp.codigo+' '+(cp.influenciador||'')+' '+(cp.descricao||'')).toLowerCase())}">
+    <td><b>${esc(cp.codigo)}</b>${cp.limite_usos?`<div class="mut" style="font-size:12px">limite ${cp.limite_usos} usos</div>`:''}</td>
+    <td>${esc(cp.influenciador||'—')}${cp.contato?`<div class="mut" style="font-size:12px">${esc(cp.contato)}</div>`:''}</td>
+    <td>${descCupom(cp)}${cp.minimo_centavos?`<div class="mut" style="font-size:12px">mín. ${brl(cp.minimo_centavos)}</div>`:''}</td>
+    <td style="font-size:13px">${comissaoTxt(cp)}</td>
+    <td class="num"><b>${r.compras||0}</b>${r.aguardando?`<div class="mut" style="font-size:11px">+${r.aguardando} aguardando</div>`:''}</td>
+    <td class="num">${brl(r.vendido_centavos)}</td><td class="num">${brl(r.comissao_centavos)}</td><td class="num">${brl(r.pago_centavos)}</td>
+    <td class="num"><b style="color:${sd>0?'var(--warn)':'inherit'}">${brl(Math.max(0,sd))}</b></td>
+    <td><span class="st ${cl}">${st}</span>${cp.fim?`<div class="mut" style="font-size:11px">até ${dataBR(cp.fim)}</div>`:''}</td></tr>`}).join(''):`<tr><td colspan="10" class="vazio">Nenhum cupom ainda. Crie o primeiro em "+ Novo cupom".</td></tr>`}
+  </tbody></table><p class="vazio hide" id="cp-vazio">Nenhum cupom encontrado.</p></div>
+  <p class="mut" style="font-size:13px">Conta como compra só pedido <b>pago</b> (cancelado sai da conta). "Saldo a pagar" considera todo o período: comissão gerada menos os pagamentos registrados. Clique no cupom para editar, ver as compras e registrar um pagamento.</p>
+  ${(pags||[]).length?`<div class="box" style="margin-top:16px"><h3>Pagamentos feitos aos influenciadores</h3><div class="scroll"><table><thead><tr><th>Data</th><th>Cupom</th><th>Obs.</th><th class="num">Valor</th></tr></thead><tbody>
+    ${pags.slice(0,50).map(g=>`<tr><td>${dataBR(g.pago_em)}</td><td><b>${esc(g.cupom)}</b></td><td>${esc(g.obs||'')}</td><td class="num">${brl(g.valor_centavos)}</td></tr>`).join('')}</tbody></table></div></div>`:''}`;
+  $('#cp-novo').onclick=()=>editarCupom(null);
+  c.querySelectorAll('tr[data-cp]').forEach(r=>{r.onclick=()=>verCupom(r.dataset.cp);r.onkeydown=e=>{if(e.key==='Enter')verCupom(r.dataset.cp)}});
+  $('#cp-per').onsubmit=e=>{e.preventDefault();cupomPer={de:e.target.de.value,ate:e.target.ate.value};telaCupons()};
+  if($('#cp-limpa'))$('#cp-limpa').onclick=()=>{cupomPer={de:'',ate:''};telaCupons()};
+  const filtra=()=>{cupomBusca=$('#cp-busca').value;const t=cupomBusca.trim().toLowerCase();let n=0;
+    c.querySelectorAll('tr[data-cp]').forEach(r=>{const ok=!t||r.dataset.busca.includes(t);r.classList.toggle('hide',!ok);if(ok)n++});$('#cp-vazio').classList.toggle('hide',n>0||!cupons.length)};
+  $('#cp-busca').oninput=filtra;$('#cp-busca').onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};filtra();
+  $('#cp-csv').onclick=()=>{
+    const n=v=>(Number(v||0)/100).toFixed(2).replace('.',',');
+    const linhas=[['Cupom','Influenciador','Contato','Desconto','Comissão','Compras','Peças','Vendido (R$)','Desconto dado (R$)','Comissão (R$)','Pago no período (R$)','Saldo a pagar total (R$)']]
+      .concat(cupons.map(cp=>{const r=R[cp.codigo]||{};return [cp.codigo,cp.influenciador||'',cp.contato||'',descCupom(cp),comissaoTxt(cp),r.compras||0,r.pecas||0,n(r.vendido_centavos),n(r.desconto_centavos),n(r.comissao_centavos),n(r.pago_centavos),n(Math.max(0,saldo(cp.codigo)))]}));
+    const csv='﻿'+linhas.map(l=>l.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`cupons-${cupomPer.de||'inicio'}-a-${cupomPer.ate||'hoje'}.csv`;a.click()};
+}
+async function verCupom(cod){
+  const cp=cupons.find(x=>x.codigo===cod);if(!cp)return;
+  const [{data:peds},{data:pags},{data:g}]=await Promise.all([
+    sb.from('pedidos').select('id,numero,nome,status,total_centavos,frete_centavos,desconto_centavos,criado_em,pago_em').eq('cupom',cod).order('criado_em',{ascending:false}).limit(200),
+    sb.from('cupom_pagamentos').select('*').eq('cupom',cod).order('pago_em',{ascending:false}),
+    sb.rpc('relatorio_cupons',{p_de:null,p_ate:null})]);
+  const r=(g||[]).find(x=>x.codigo===cod)||{};const sd=Number(r.comissao_centavos||0)-Number(r.pago_centavos||0);
+  const link=location.origin+location.pathname.replace(/admin\.html$/,'')+'?cupom='+encodeURIComponent(cod);
+  const [st,cl]=situacao(cp);
+  dr.innerHTML=`<div class="top"><h2 class="anton">${esc(cod)}</h2><span class="st ${cl}">${st}</span><button class="x" aria-label="Fechar">×</button></div>
+  <div class="sec"><h4>Cupom</h4><p style="margin:0 0 6px"><b>${descCupom(cp)}</b>${cp.minimo_centavos?` · compra mínima ${brl(cp.minimo_centavos)}`:''}${cp.limite_usos?` · até ${cp.limite_usos} usos`:''}</p>
+    <p class="mut" style="margin:0 0 6px;font-size:13px">${cp.inicio||cp.fim?`Vale ${cp.inicio?'de '+dataBR(cp.inicio):''} ${cp.fim?'até '+dataBR(cp.fim):''}`:'Sem data de validade'}</p>
+    <p style="margin:0 0 6px">Influenciador: <b>${esc(cp.influenciador||'—')}</b>${cp.contato?` · ${esc(cp.contato)}`:''}</p>
+    <p style="margin:0 0 10px">Comissão: <b>${comissaoTxt(cp)}</b></p>
+    <label>Link do influenciador (já aplica o cupom)<input readonly value="${esc(link)}" id="cp-link"></label>
+    <div class="acoes" style="margin-top:10px"><button class="btn out sm" id="cp-copiar">Copiar link</button><button class="btn sm" id="cp-editar">Editar cupom</button>
+      <button class="btn out sm" id="cp-pausa">${cp.ativo?'Pausar cupom':'Reativar cupom'}</button>${!(peds||[]).length?'<button class="btn red sm" id="cp-apagar">Apagar</button>':''}</div></div>
+  <div class="sec"><h4>Comissão (todo o período)</h4>
+    <div class="linha"><span>Compras pagas</span><span>${r.compras||0} (${r.pecas||0} peças)</span></div>
+    <div class="linha"><span>Vendido com o cupom</span><span>${brl(r.vendido_centavos)}</span></div>
+    <div class="linha"><span>Comissão gerada</span><span>${brl(r.comissao_centavos)}</span></div>
+    <div class="linha"><span>Já pago</span><span>${brl(r.pago_centavos)}</span></div>
+    <div class="linha t"><span>Saldo a pagar</span><span>${brl(Math.max(0,sd))}</span></div>
+    <form id="cp-pag" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+      <label>Valor pago (R$)<input name="valor" inputmode="numeric" data-cent value="${sd>0?(sd/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):''}" placeholder="0,00"></label>
+      <label>Data<input type="date" name="data" value="${new Date().toISOString().slice(0,10)}"></label>
+      <label style="grid-column:1/-1">Observação<input name="obs" placeholder="Ex.: Pix referente a novembro"></label>
+      <button class="btn sm" type="submit" style="grid-column:1/-1">Registrar pagamento</button></form>
+    ${(pags||[]).length?`<div style="margin-top:12px">${pags.map(p=>`<div class="linha"><span>${dataBR(p.pago_em)}${p.obs?' · '+esc(p.obs):''}</span><span>${brl(p.valor_centavos)} <button class="linkbtn" data-delpag="${p.id}" title="Apagar pagamento">×</button></span></div>`).join('')}</div>`:''}</div>
+  <div class="sec"><h4>Compras com o cupom</h4>${(peds||[]).length?(peds||[]).map(p=>`<div class="linha"><span>#${p.numero} · ${esc(p.nome||'')} <span class="st ${p.status}">${ST[p.status]||p.status}</span><br><small class="mut">${new Date(p.criado_em).toLocaleDateString('pt-BR')}</small></span><span>${brl(p.total_centavos)}<br><small class="mut">−${brl(p.desconto_centavos)}</small></span></div>`).join(''):'<p class="mut" style="margin:0">Nenhuma compra ainda.</p>'}</div>`;
+  dr.classList.add('on');ov.classList.add('on');dr.querySelector('.x').onclick=fecharDr;
+  $('#cp-copiar').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Link copiado')}catch(e){$('#cp-link').select()}};
+  $('#cp-editar').onclick=()=>editarCupom(cp);
+  $('#cp-pausa').onclick=async()=>{const {error}=await sb.from('cupons').update({ativo:!cp.ativo}).eq('codigo',cod);if(error){toast('Erro: '+error.message);return}toast(cp.ativo?'Cupom pausado':'Cupom reativado');await telaCupons();verCupom(cod)};
+  if($('#cp-apagar'))$('#cp-apagar').onclick=async()=>{if(!confirm(`Apagar o cupom ${cod}? Isso não pode ser desfeito.`))return;const {error}=await sb.from('cupons').delete().eq('codigo',cod);if(error){toast('Erro: '+error.message);return}fecharDr();toast('Cupom apagado');telaCupons()};
+  const fp=$('#cp-pag');fp.querySelectorAll('[data-cent]').forEach(i=>{i.oninput=()=>centMask(i);i.onfocus=()=>i.select()});
+  fp.onsubmit=async e=>{e.preventDefault();const v=centVal(fp.valor.value);if(v<=0){toast('Informe o valor pago');return}
+    const {error}=await sb.from('cupom_pagamentos').insert({cupom:cod,valor_centavos:v,pago_em:fp.data.value||undefined,obs:fp.obs.value.trim()||null});
+    if(error){toast('Erro: '+error.message);return}toast('Pagamento registrado');await telaCupons();verCupom(cod)};
+  dr.querySelectorAll('[data-delpag]').forEach(b=>b.onclick=async()=>{if(!confirm('Apagar este pagamento registrado?'))return;
+    const {error}=await sb.from('cupom_pagamentos').delete().eq('id',b.dataset.delpag);if(error){toast('Erro: '+error.message);return}await telaCupons();verCupom(cod)});
+}
+function editarCupom(cp){
+  const novo=!cp;cp=cp||{codigo:'',tipo:'percentual',valor:10,minimo_centavos:0,comissao_tipo:'fixo',comissao_valor:0,ativo:true};
+  const cents=v=>v?(v/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):'';
+  dr.innerHTML=`<div class="top"><h2 class="anton">${novo?'Novo cupom':'Editar '+esc(cp.codigo)}</h2><button class="x" aria-label="Fechar">×</button></div>
+  <form id="fc" novalidate><div class="sec" style="display:grid;gap:12px">
+    <label>Código do cupom<input name="codigo" required value="${esc(cp.codigo)}" placeholder="Ex.: PRINCESO10" maxlength="30" style="text-transform:uppercase" ${novo?'':'readonly'}>
+      <span class="mut" style="font-weight:400;font-size:12px">${novo?'Só letras, números, - e _. É o que o cliente digita no checkout.':'O código não muda depois de criado (as compras ficam ligadas a ele).'}</span></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <label>Tipo de desconto<select name="tipo"><option value="percentual" ${cp.tipo==='percentual'?'selected':''}>% sobre os produtos</option><option value="valor" ${cp.tipo==='valor'?'selected':''}>Valor fixo (R$)</option></select></label>
+      <label id="l-valor">${cp.tipo==='valor'?'Valor do desconto (R$)':'Desconto (%)'}<input name="valor" inputmode="numeric" value="${cp.tipo==='valor'?cents(cp.valor):cp.valor}" ${cp.tipo==='valor'?'data-cent':''}></label>
+      <label>Compra mínima (R$, opcional)<input name="minimo" inputmode="numeric" data-cent value="${cents(cp.minimo_centavos)}" placeholder="0,00"></label>
+      <label>Limite de usos (opcional)<input name="limite" type="number" min="1" value="${cp.limite_usos||''}" placeholder="sem limite"></label>
+      <label>Começa em (opcional)<input name="inicio" type="date" value="${cp.inicio||''}"></label>
+      <label>Termina em (opcional)<input name="fim" type="date" value="${cp.fim||''}"></label>
+    </div></div>
+  <div class="sec" style="display:grid;gap:12px"><h4 style="margin:0">Influenciador</h4>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <label>Nome<input name="influenciador" value="${esc(cp.influenciador||'')}" placeholder="Ex.: Princeso"></label>
+      <label>Contato (Instagram / WhatsApp / Pix)<input name="contato" value="${esc(cp.contato||'')}" placeholder="@usuario · chave Pix"></label>
+      <label>Forma de pagar<select name="ctipo"><option value="fixo" ${cp.comissao_tipo==='fixo'?'selected':''}>Valor fixo por compra</option><option value="percentual" ${cp.comissao_tipo==='percentual'?'selected':''}>% do valor vendido</option></select></label>
+      <label id="l-com">${cp.comissao_tipo==='percentual'?'Comissão (%)':'Valor por compra (R$)'}<input name="cvalor" inputmode="numeric" value="${cp.comissao_tipo==='percentual'?(cp.comissao_valor||''):cents(cp.comissao_valor)}" ${cp.comissao_tipo==='percentual'?'':'data-cent'} placeholder="${cp.comissao_tipo==='percentual'?'Ex.: 10':'0,00'}"></label>
+    </div>
+    <label>Anotação interna (opcional)<input name="descricao" value="${esc(cp.descricao||'')}" placeholder="Ex.: campanha de lançamento Drop Vol. 3"></label>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="ativo" ${cp.ativo?'checked':''} style="width:18px;height:18px"> Cupom ativo</label>
+    <p class="err" id="fc-err" role="alert"></p>
+    <button class="btn" type="submit">${novo?'Criar cupom':'Salvar alterações'}</button></div></form>`;
+  dr.classList.add('on');ov.classList.add('on');dr.querySelector('.x').onclick=fecharDr;
+  const f=$('#fc');
+  const mascarar=()=>f.querySelectorAll('[data-cent]').forEach(i=>{i.oninput=()=>centMask(i);i.onfocus=()=>i.select()});
+  const trocar=(sel,lab,inp,pct,txtPct,txtR)=>{f[sel].onchange=()=>{const p=f[sel].value===pct,i=f[inp];$(lab).firstChild.textContent=p?txtPct:txtR;i.value='';
+    if(p){i.removeAttribute('data-cent');i.oninput=null;i.placeholder='Ex.: 10'}else{i.setAttribute('data-cent','');i.placeholder='0,00';mascarar()}}};
+  trocar('tipo','#l-valor','valor','percentual','Desconto (%)','Valor do desconto (R$)');
+  trocar('ctipo','#l-com','cvalor','percentual','Comissão (%)','Valor por compra (R$)');
+  mascarar();
+  f.codigo.oninput=()=>{const p=f.codigo.selectionStart;f.codigo.value=f.codigo.value.toUpperCase().replace(/[^A-Z0-9_-]/g,'');try{f.codigo.setSelectionRange(p,p)}catch(e){}};
+  f.onsubmit=async e=>{e.preventDefault();const err=$('#fc-err');err.textContent='';
+    const codigo=f.codigo.value.trim().toUpperCase();
+    if(!/^[A-Z0-9_-]{3,30}$/.test(codigo)){err.textContent='Código: de 3 a 30 letras ou números, sem espaço.';return}
+    const tipo=f.tipo.value,valor=tipo==='valor'?centVal(f.valor.value):parseInt(f.valor.value,10)||0;
+    if(tipo==='percentual'&&(valor<1||valor>90)){err.textContent='O desconto em % vai de 1 a 90.';return}
+    if(tipo==='valor'&&valor<=0){err.textContent='Informe o valor do desconto.';return}
+    const ctipo=f.ctipo.value,cvalor=ctipo==='fixo'?centVal(f.cvalor.value):parseInt(f.cvalor.value,10)||0;
+    if(ctipo==='percentual'&&cvalor>100){err.textContent='Comissão em % vai até 100.';return}
+    if(f.inicio.value&&f.fim.value&&f.fim.value<f.inicio.value){err.textContent='A data final é antes da inicial.';return}
+    const reg={codigo,tipo,valor,minimo_centavos:centVal(f.minimo.value),limite_usos:parseInt(f.limite.value,10)||null,inicio:f.inicio.value||null,fim:f.fim.value||null,
+      influenciador:f.influenciador.value.trim()||null,contato:f.contato.value.trim()||null,comissao_tipo:ctipo,comissao_valor:cvalor,descricao:f.descricao.value.trim()||null,ativo:f.ativo.checked};
+    const b=f.querySelector('button[type=submit]');b.disabled=true;
+    const {error}=novo?await sb.from('cupons').insert(reg):await sb.from('cupons').update(reg).eq('codigo',codigo);
+    b.disabled=false;
+    if(error){err.textContent=/duplicate|already|unique/i.test(error.message)?'Já existe um cupom com esse código.':'Erro: '+error.message;return}
+    toast(novo?'Cupom criado':'Cupom salvo');await telaCupons();verCupom(codigo)};
+}
+
 /* ---------- navegação ---------- */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>ir(b.dataset.aba));
-function ir(a){aba=['resumo','pedidos','produtos','estoque','clientes'].includes(a)?a:'resumo';history.replaceState(null,'','#'+aba);
+function ir(a){aba=['resumo','pedidos','produtos','estoque','clientes','cupons'].includes(a)?a:'resumo';history.replaceState(null,'','#'+aba);
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.aba===aba));
-  ({resumo,pedidos:telaPedidos,produtos:telaProdutos,estoque,clientes})[aba]();}
+  ({resumo,pedidos:telaPedidos,produtos:telaProdutos,estoque,clientes,cupons:telaCupons})[aba]();}
 
 async function carregarPedidos(){
   const {data,error}=await sb.from('pedidos').select('*,itens_pedido(*)').order('criado_em',{ascending:false}).limit(1000);
@@ -402,7 +557,7 @@ function abrirPedido(id){
     ${p.status==='aguardando'?`<p class="mut" style="font-size:12px;margin:10px 0 0">Pedidos sem pagamento são cancelados sozinhos depois de 24h. Use "Confirmar pagamento manual" só se o cliente pagou por fora (ex.: Pix direto).</p>`:''}
   </div>
   <div class="sec"><h4>Peças</h4>${p.itens_pedido.map(i=>`<div class="it"><img src="${img(i.produto_id,i.cor)}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(i.nome)}</b><div class="mut" style="font-size:13px">${i.cor?`Cor <b style="color:#000">${esc(corNome(i.produto_id,i.cor))}</b> · `:''}Tamanho <b style="color:#000">${esc(i.tamanho)}</b> · ${i.quantidade}x ${brl(i.preco_centavos)}</div></div><b>${brl(i.preco_centavos*i.quantidade)}</b></div>`).join('')}
-    <div style="margin-top:8px"><div class="linha"><span>Subtotal</span><span>${brl(p.subtotal_centavos)}</span></div><div class="linha"><span>Frete (${esc(({pac:'Econômico',sedex:'Expresso'})[p.frete_tipo]||p.frete_tipo||'—')})</span><span>${brl(p.frete_centavos)}</span></div><div class="linha t"><span>Total</span><span>${brl(p.total_centavos)}</span></div>
+    <div style="margin-top:8px"><div class="linha"><span>Subtotal</span><span>${brl(p.subtotal_centavos)}</span></div>${p.desconto_centavos?`<div class="linha" style="color:var(--ok)"><span>Desconto · cupom ${esc(p.cupom||"")}</span><span>−${brl(p.desconto_centavos)}</span></div>`:""}<div class="linha"><span>Frete (${esc(({pac:'Econômico',sedex:'Expresso'})[p.frete_tipo]||p.frete_tipo||'—')})</span><span>${brl(p.frete_centavos)}</span></div><div class="linha t"><span>Total</span><span>${brl(p.total_centavos)}</span></div>
     <div class="mut" style="font-size:13px;margin-top:6px">Pagamento: ${p.pagamento==='cartao'?'Cartão':p.pagamento==='pix'?'Pix':esc(p.pagamento||'—')}${p.infinitepay?.installments>1?` em ${p.infinitepay.installments}x`:''}${p.infinitepay?.receipt_url?` · <a href="${esc(p.infinitepay.receipt_url)}" target="_blank" rel="noopener">comprovante</a>`:''}</div></div></div>
   <div class="sec"><h4>Cliente</h4><b>${esc(p.nome)}</b><div>${esc(p.email)}</div><div>${fone(p.whatsapp)}</div><div class="mut">CPF ${cpf(p.cpf)||'—'}</div></div>
   <div class="sec"><h4>Entrega</h4><div>${esc(end1(e))}</div><div>${esc(end2(e))}</div>${p.codigo_rastreio?`<div style="margin-top:6px">Rastreio: <b>${esc(p.codigo_rastreio)}</b></div>`:''}</div>

@@ -116,6 +116,10 @@ const CSS=`
 .cs-opt .v{margin-left:auto;font-weight:800;white-space:nowrap}
 .cs-tag{display:inline-block;background:#000;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;margin-left:6px;vertical-align:2px}
 .cs-resumo{border:1px solid #e6e6e6;padding:18px;position:sticky;top:84px}
+.cs-cupom{margin-top:14px;padding-top:14px;border-top:1px solid #e6e6e6}
+.cs-cupom.on{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;background:#f2faf5;border:1px dashed #0a7a3d;padding:10px 12px;border-radius:4px;font-size:14px}
+.cs-cupom-l{display:flex;gap:8px}.cs-cupom-l input{flex:1;min-width:0;height:42px;border:1px solid #cfcfcf;padding:0 10px;font:600 14px Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.cs-btn-sm{width:auto;height:42px;padding:0 16px;margin:0;font-size:13px}
 .cs-resumo .cs-it{grid-template-columns:56px minmax(0,1fr) auto;padding:10px 0}
 .cs-resumo .cs-it img{width:56px}
 .cs-demo{background:#fff6d6;border:1px solid #e8d38a;padding:10px 14px;font-size:13px;margin-bottom:16px}
@@ -269,7 +273,7 @@ const pintarFrete=()=>{
   const d=Object.assign({},checkoutData,Object.fromEntries(new FormData(f)));
   const box=pg.querySelector("#cs-fretes");if(box)box.innerHTML=fretesHtml(d);
   const fr=freteSel(d);const a=pg.querySelector(".cs-resumo");if(a)a.outerHTML=resumoHtml(fr);
-  const b=pg.querySelector("#cs-pagar");if(b&&!b.disabled)b.textContent="Pagar "+brl(subtotal()+(fr?fr.centavos:0));
+  const b=pg.querySelector("#cs-pagar");if(b&&!b.disabled)b.textContent="Pagar "+brl(totalCom(fr));
 };
 const cotarFrete=async cep=>{
   if(DEMO)return;cep=(cep||"").replace(/\D/g,"");if(cep.length!==8)return;
@@ -283,11 +287,47 @@ const cotarFrete=async cep=>{
   pintarFrete();
 };
 
+/* ---------- cupom ---------- */
+let cupom=st.get("cria_cupom",null),cupomMsg="",cupomCarregando=false;
+// link de influenciador: ?cupom=CODIGO já deixa o cupom aplicado
+try{const q=new URLSearchParams(location.search).get("cupom");if(q){cupom={codigo:q.trim().toUpperCase(),pendente:true};st.set("cria_cupom",cupom)}}catch(e){}
+const desconto=()=>{if(!cupom||cupom.pendente)return 0;const s=subtotal();if(s<(cupom.minimo||0))return 0;
+  const d=cupom.tipo==="percentual"?Math.round(s*cupom.valor/100):Math.min(cupom.valor,s);return Math.max(0,Math.min(d,s-100))};
+const totalCom=fr=>subtotal()-desconto()+(fr?fr.centavos:0);
+const aplicarCupom=async cod=>{
+  cod=(cod||"").trim().toUpperCase();if(!cod){cupomMsg="Digite o código do cupom.";pintarFrete();return}
+  if(DEMO||!sb){cupomMsg="Cupom disponível quando a loja estiver no ar.";pintarFrete();return}
+  cupomCarregando=true;cupomMsg="";pintarFrete();
+  try{const {data,error}=await sb.rpc("validar_cupom",{p_codigo:cod,p_subtotal:subtotal()});
+    if(error)throw error;
+    if(data&&data.ok){cupom={codigo:data.codigo,tipo:data.tipo,valor:data.valor,minimo:data.minimo};st.set("cria_cupom",cupom);cupomMsg="";toast("Cupom "+data.codigo+" aplicado")}
+    else{cupomMsg=(data&&data.erro)||"Cupom inválido.";if(cupom&&cupom.codigo===cod){cupom=null;st.set("cria_cupom",null)}}
+  }catch(e){cupomMsg="Não foi possível validar o cupom agora."}
+  cupomCarregando=false;pintarFrete();
+};
+const tirarCupom=()=>{cupom=null;cupomMsg="";st.set("cria_cupom",null);pintarFrete()};
+const cupomHtml=()=>{
+  const s=subtotal(),falta=cupom&&!cupom.pendente&&s<(cupom.minimo||0);
+  if(cupom&&!cupom.pendente)return `<div class="cs-cupom on"><span>Cupom <b>${esc(cupom.codigo)}</b>${cupom.tipo==="percentual"?` · ${cupom.valor}% off`:` · ${brl(cupom.valor)} off`}</span><button class="cs-link" type="button" data-cs-cupom-tirar>remover</button>
+    ${falta?`<small class="cs-err" style="display:block">Vale para compras a partir de ${brl(cupom.minimo)}.</small>`:""}</div>`;
+  if(cupom&&cupom.pendente&&!cupomCarregando&&!cupom.tentou&&sb&&!DEMO){cupom.tentou=true;setTimeout(()=>aplicarCupom(cupom.codigo),0)}
+  return `<div class="cs-cupom"><label for="cs-cupom-in" class="cs-note" style="display:block;margin-bottom:6px">Cupom de desconto</label>
+    <div class="cs-cupom-l"><input id="cs-cupom-in" type="text" autocomplete="off" autocapitalize="characters" placeholder="Digite o código" value="${esc(cupom&&cupom.pendente?cupom.codigo:"")}" maxlength="30">
+    <button class="cs-btn cs-btn-sm" type="button" data-cs-cupom-aplicar ${cupomCarregando?"disabled":""}>${cupomCarregando?"…":"Aplicar"}</button></div>
+    ${cupomMsg?`<small class="cs-err" role="alert" style="display:block;margin-top:6px">${esc(cupomMsg)}</small>`:""}</div>`};
+document.addEventListener("click",e=>{
+  if(e.target.closest("[data-cs-cupom-aplicar]")){e.preventDefault();const i=document.getElementById("cs-cupom-in");aplicarCupom(i?i.value:"")}
+  else if(e.target.closest("[data-cs-cupom-tirar]")){e.preventDefault();tirarCupom()}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target&&e.target.id==="cs-cupom-in"){e.preventDefault();aplicarCupom(e.target.value)}});
+
 const resumoHtml=(frete)=>`<aside class="cs-resumo" aria-label="Resumo do pedido"><h3 style="margin:0 0 6px;font:400 20px Anton,Impact,sans-serif;text-transform:uppercase">Resumo</h3>
   ${cart.map((i,k)=>itemHtml(i,k,false)).join("")}
   <div style="display:grid;gap:6px;margin-top:12px"><div class="cs-row"><span>Subtotal</span><span>${brl(subtotal())}</span></div>
+  ${desconto()?`<div class="cs-row" style="color:#0a7a3d"><span>Desconto (${esc(cupom.codigo)})</span><span>−${brl(desconto())}</span></div>`:""}
   <div class="cs-row"><span>Frete</span><span>${frete?(frete.centavos?brl(frete.centavos):"Grátis"):"—"}</span></div>
-  <div class="cs-row t" style="border-top:1px solid #e6e6e6;padding-top:10px;margin-top:4px"><span>Total</span><span>${brl(subtotal()+(frete?frete.centavos:0))}</span></div></div>
+  <div class="cs-row t" style="border-top:1px solid #e6e6e6;padding-top:10px;margin-top:4px"><span>Total</span><span>${brl(totalCom(frete))}</span></div></div>
+  ${cupomHtml()}
   <p class="cs-note" style="margin-top:10px"><button class="cs-link" type="button" data-cs-ir="sacola">Editar sacola</button></p></aside>`;
 
 const renderCheckout=()=>{
@@ -323,7 +363,7 @@ const renderCheckout=()=>{
     <label class="cs-opt${d.pag==="cartao"?" on":""}"><input type="radio" name="pag" value="cartao" ${d.pag==="cartao"?"checked":""}><span><b>Cartão de crédito</b><small>em até 12x</small></span></label>
     <p class="cs-note" style="margin-top:10px">O pagamento é feito no ambiente seguro da InfinitePay. Você volta para a loja ao terminar.</p>
    </section>
-   <button class="cs-btn" type="submit" id="cs-pagar">Pagar ${brl(subtotal()+(frete?frete.centavos:0))}</button>
+   <button class="cs-btn" type="submit" id="cs-pagar">Pagar ${brl(totalCom(frete))}</button>
    <p class="cs-err" id="cs-ck-err" role="alert" style="margin-top:8px"></p>
    <p class="cs-note" style="margin-top:8px">Ao finalizar você concorda com a política de trocas e de privacidade da loja.</p>
   </form>${resumoHtml(frete)}</div></div>`;
@@ -369,7 +409,7 @@ const pagar=async f=>{
   st.set("cria_ultimo_cliente",{email:d.email,nome:d.nome,whatsapp:d.whatsapp});
   if(user)st.set("cria_end_"+user.id,{cep:d.cep,rua:d.rua,numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:d.cidade,uf:d.uf.toUpperCase()});
   const corpo={itens:cart.map(i=>({produto_id:i.id,tamanho:i.t,quantidade:i.q,cor:i.c||""})),cliente:{email:d.email,nome:d.nome,whatsapp:d.whatsapp,cpf:d.cpf},
-    endereco:{cep:d.cep,rua:d.rua,numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:d.cidade,uf:d.uf.toUpperCase()},frete:d.frete,pagamento:d.pag,
+    endereco:{cep:d.cep,rua:d.rua,numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:d.cidade,uf:d.uf.toUpperCase()},frete:d.frete,pagamento:d.pag,cupom:cupom&&!cupom.pendente&&desconto()?cupom.codigo:null,
     retorno:location.origin+location.pathname};
   if(DEMO){
     await new Promise(r=>setTimeout(r,700));
@@ -380,10 +420,12 @@ const pagar=async f=>{
   try{
     const limite=new Promise((_,r)=>setTimeout(()=>r(new Error("A conexão demorou demais.")),25000));
     const {data,error}=await Promise.race([sb.functions.invoke("criar-pagamento",{body:corpo}),limite]);
-    if(!error&&data?.teste){cart=[];salvarCart();checkoutData={};st.set("cria_checkout",{});st.set("cria_ultimo_pedido",data.pedido);abrir("obrigado",data.pedido);return}
-    if(error){let m="";try{m=(await error.context.json()).erro}catch(_){}throw new Error(m||"Não foi possível gerar o pagamento.")}
+    if(!error&&data?.teste){cupom=null;st.set("cria_cupom",null);cart=[];salvarCart();checkoutData={};st.set("cria_checkout",{});st.set("cria_ultimo_pedido",data.pedido);abrir("obrigado",data.pedido);return}
+    if(error){let m="",cp=false;try{const j=await error.context.json();m=j.erro;cp=!!j.cupom}catch(_){}
+      if(cp){cupom=null;st.set("cria_cupom",null);cupomMsg=m;pintarFrete()}
+      throw new Error(m||"Não foi possível gerar o pagamento.")}
     if(!data?.url)throw new Error(data?.erro||"Não foi possível gerar o pagamento.");
-    st.set("cria_ultimo_pedido",data.pedido);location.href=data.url;
+    st.set("cria_ultimo_pedido",data.pedido);cupom=null;st.set("cria_cupom",null);location.href=data.url;
   }catch(e){err.textContent=e.message+" Tente de novo ou chame no WhatsApp.";btn.disabled=false;btn.textContent="Tentar novamente"}
 };
 
