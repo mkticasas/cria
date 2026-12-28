@@ -174,8 +174,8 @@ window.addEventListener("hashchange",rota);
 /* ---------- páginas institucionais ---------- */
 const EMPRESA={
   nome:"cria.",
-  razao:"",            // razão social — PREENCHER
-  cnpj:"28.437.587/0001-10",
+  razao:"Cria Vinte Comercial Ltda",
+  cnpj:"70.911.417/0001-91",
   endereco:"Rua Rubião Júnior, 2336 · São José do Rio Preto/SP",
   email:"",            // e-mail de atendimento — PREENCHER
   whatsapp:"(17) 99248-1904",
