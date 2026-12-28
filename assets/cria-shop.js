@@ -216,7 +216,7 @@ const INFO={
   <h3>Quanto tempo demora para chegar?</h3><p>Veja <a href="#frete">Frete e prazos</a>. O prazo da sua região aparece no checkout.</p>
   <h3>Errei o tamanho, e agora?</h3><p>Sem stress: troca em até ${EMPRESA.prazoTroca} dias. Veja <a href="#trocas">Trocas e devoluções</a>.</p>
   <h3>Como cuidar da peça?</h3><p>Lave do avesso, em água fria, sem secadora e sem alvejante. Passe do avesso, sem ferro direto na estampa.</p>
-  <h3>Vocês têm loja física?</h3><p>Sim! Nossa loja fica na ${EMPRESA.endereco}. Dá para provar as peças e retirar pedidos do site lá; chame no WhatsApp ${EMPRESA.whatsapp} para combinar.</p>`],
+  <h3>Vocês têm loja física?</h3><p>Sim! Nossa loja fica na ${EMPRESA.endereco}. Você pode retirar seu pedido do site lá; chame no WhatsApp ${EMPRESA.whatsapp} para combinar.</p>`],
  privacidade:["Política de privacidade",()=>`
   <p>Esta política explica como a ${EMPRESA.nome} trata seus dados pessoais, de acordo com a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
   <h3>Quem somos</h3><p>${falta(EMPRESA.razao)}, CNPJ ${falta(EMPRESA.cnpj)}, ${EMPRESA.endereco}. Contato do responsável pelos dados: ${falta(EMPRESA.email)} ou WhatsApp ${EMPRESA.whatsapp}.</p>
