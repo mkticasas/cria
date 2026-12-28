@@ -22,7 +22,7 @@ const byId=id=>P.find(p=>p.id===String(id));
 const brl=c=>"R$ "+(c/100).toFixed(2).replace(".",",").replace(/\B(?=(\d{3})+(?!\d))/g,".");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const st={get:(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const WA="5517992481904";
+const WA="5517988334343";
 const wa=t=>"https://wa.me/"+WA+"?text="+encodeURIComponent(t);
 /* Frete de exemplo até o Melhor Envio ser integrado */
 const FRETES=[{id:"pac",nome:"Econômico",prazo:"6 a 10 dias úteis",centavos:2490},{id:"sedex",nome:"Expresso",prazo:"2 a 4 dias úteis",centavos:3990}];
@@ -178,7 +178,7 @@ const EMPRESA={
   cnpj:"70.911.417/0001-91",
   endereco:"Rua Rubião Júnior, 2336 · São José do Rio Preto/SP",
   email:"",            // e-mail de atendimento — PREENCHER
-  whatsapp:"(17) 99248-1904",
+  whatsapp:"(17) 98833-4343",
   horario:"segunda a sexta, das 9h às 18h",
   prazoTroca:30,       // dias para troca de tamanho/modelo
   freteTroca:"a primeira troca tem frete por nossa conta; a partir da segunda, o frete é do cliente",
