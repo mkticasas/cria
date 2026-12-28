@@ -178,6 +178,20 @@ footer{position:relative;padding:clamp(70px,9vw,120px) 0 34px}footer .hd{display
   <div class="cols"><div><a href="#cria">A Cria</a><a href="#catalogo">Catálogo</a><a href="#processo">Processo</a></div><div><a class="zap" data-o="rodape" href="#contato">WhatsApp</a><a href="https://www.instagram.com/cria.custom/" target="_blank" rel="noopener">Instagram</a></div><div><a href="../">Loja Cria</a></div></div>
   <p class="cr">Site desenvolvido por <a href="https://mkticasas.github.io/imarcas/" target="_blank" rel="noopener">iMarcas</a></p></div></footer>
 
+<style>
+/* WhatsApp flutuante: "aperta sozinho" a cada 2,6 s */
+#wa{position:fixed;z-index:60;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:50%;color:#fff;opacity:0;visibility:hidden;transition:opacity .5s .8s,visibility 0s .8s}
+.go #wa{opacity:1;visibility:visible}
+#wa span{position:absolute;inset:0;z-index:1;border-radius:50%;background:#1fae54;display:grid;place-items:center;box-shadow:0 10px 26px #00000059;animation:ap 2.6s ease-in-out infinite}
+#wa svg{width:34px;height:34px}
+#wa::before,#wa::after{content:"";position:absolute;inset:0;border-radius:50%;background:#25d366;opacity:0;animation:on 2.6s ease-out infinite}#wa::after{animation-delay:.18s}
+#wa:hover span,#wa:hover::before,#wa:hover::after{animation-play-state:paused}
+@keyframes ap{0%,52%,100%{transform:none}62%{transform:scale(.8)}74%{transform:scale(1.1)}84%{transform:none}}
+@keyframes on{0%,62%{transform:scale(.8);opacity:0}64%{opacity:.6}100%{transform:scale(1.9);opacity:0}}
+</style>
+<a class="zap" id="wa" data-o="flutuante" href="#contato" aria-label="Chamar a Cria Custom no WhatsApp"><span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9 0-1.4.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.1.1.7-.1 1.3Z"/></svg></span></a>
+
+
 <script>
 {
 /* ===== Troque aqui: WhatsApp, trabalhos do catálogo e etapas ===== */
