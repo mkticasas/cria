@@ -142,6 +142,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafaf8}
       <button data-aba="estoque">Estoque</button>
       <button data-aba="clientes">Clientes</button>
       <button data-aba="cupons">Cupons</button>
+      <button data-aba="nota">Nota fiscal</button>
     </nav>
     <span id="aovivo" class="aovivo" title="Conectando…"><i></i><b>ao vivo</b></span>
     <button class="sino" id="sino" title="Avisar com notificação do navegador" aria-label="Ativar notificações de pedidos">🔔</button>
@@ -373,9 +374,82 @@ function editarCupom(cp){
 
 /* ---------- navegação ---------- */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>ir(b.dataset.aba));
-function ir(a){aba=['resumo','pedidos','produtos','estoque','clientes','cupons'].includes(a)?a:'resumo';history.replaceState(null,'','#'+aba);
+
+/* ===== Nota fiscal (Notaas) ===== */
+const NF_ST={processando:'Processando na SEFAZ',emitida:'Emitida',erro:'Com erro',cancelada:'Cancelada'};
+async function nfChamar(corpo,blob){
+  const {data:{session}}=await sb.auth.getSession();
+  const r=await fetch(SB_URL+'/functions/v1/nota-fiscal',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify(corpo)});
+  if(blob&&r.ok)return {pdf:await r.blob()};
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erro||('HTTP '+r.status));return j;
+}
+function nfBloco(p){
+  const st=p.nf_status;
+  return `${st?`<div class="linha"><span>Situação</span><b>${NF_ST[st]||esc(st)}</b></div>`:'<div class="mut" style="font-size:13px">Nota ainda não emitida.</div>'}
+  ${p.nf_numero?`<div class="linha"><span>Número</span><span>${esc(p.nf_numero)}</span></div>`:''}
+  ${p.nf_chave?`<div class="mut" style="font-size:12px;word-break:break-all;margin-top:4px">Chave ${esc(p.nf_chave)}</div>`:''}
+  ${p.nf_erro?`<div style="color:var(--red,#c00);font-size:13px;margin-top:6px">${esc(p.nf_erro)}</div>`:''}
+  <div class="acoes" style="margin-top:10px">
+    ${!st||st==='erro'?`<button class="btn sm" data-nf="emitir">${st==='erro'?'Tentar emitir de novo':'Emitir nota fiscal'}</button>`:''}
+    ${st==='processando'?`<button class="btn out sm" data-nf="status">Atualizar situação</button>`:''}
+    ${st==='emitida'?`<button class="btn out sm" data-nf="danfe">Ver nota (PDF)</button>`:''}
+  </div>`;
+}
+function nfLigar(p){
+  dr.querySelectorAll('[data-nf]').forEach(b=>b.onclick=async()=>{
+    const acao=b.dataset.nf;b.disabled=true;
+    try{
+      if(acao==='danfe'){const {pdf}=await nfChamar({acao,pedido_id:p.id},true);window.open(URL.createObjectURL(pdf),'_blank');}
+      else{
+        if(acao==='emitir'&&!confirm(`Emitir a nota fiscal do pedido #${p.numero}?`)){b.disabled=false;return}
+        await nfChamar({acao,pedido_id:p.id,forcar:p.nf_status==='erro'});toast(acao==='emitir'?'Nota enviada para a SEFAZ':'Situação atualizada');
+        const {data}=await sb.from('pedidos').select('nf_status,nf_invoice_id,nf_chave,nf_numero,nf_erro,nf_emitida_em').eq('id',p.id).single();Object.assign(p,data||{});abrirPedido(p.id);
+      }
+    }catch(e){toast('Nota fiscal: '+e.message);const {data}=await sb.from('pedidos').select('nf_status,nf_erro').eq('id',p.id).single();Object.assign(p,data||{});abrirPedido(p.id)}
+    b.disabled=false;
+  });
+}
+async function telaNota(){
+  const c=$('#conteudo');c.innerHTML='<p class="mut">Carregando…</p>';
+  const [{data:cfg,error},{data:prods}]=await Promise.all([sb.from('config_fiscal').select('*').eq('id',1).single(),sb.from('produtos').select('id,nome,categoria,ncm').order('ordem')]);
+  if(error){c.innerHTML=`<p>Erro: ${esc(error.message)}</p>`;return}
+  const wh=SB_URL+'/functions/v1/webhook-notaas';
+  c.innerHTML=`<div class="head"><h1 class="anton">Nota fiscal</h1><button class="btn out sm" id="nf-teste">Testar conexão com a Notaas</button></div>
+  <form id="nf-cfg" class="sec" style="max-width:720px">
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="ativo" ${cfg.ativo?'checked':''} style="width:auto"> Emitir a nota sozinha quando o pagamento for aprovado</label>
+    <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+      <label>Ambiente<select name="ambiente"><option value="2" ${cfg.ambiente==2?'selected':''}>Homologação (teste, sem valor fiscal)</option><option value="1" ${cfg.ambiente==1?'selected':''}>Produção (nota de verdade)</option></select></label>
+      <label>Série<input name="serie" type="number" min="1" max="889" value="${cfg.serie}"></label>
+      <label>Natureza da operação<input name="natureza" value="${esc(cfg.natureza)}"></label>
+      <label>NCM padrão<input name="ncm_padrao" value="${esc(cfg.ncm_padrao)}" inputmode="numeric"></label>
+      <label>CFOP dentro de SP<input name="cfop_dentro" value="${esc(cfg.cfop_dentro)}" inputmode="numeric"></label>
+      <label>CFOP outros estados<input name="cfop_fora" value="${esc(cfg.cfop_fora)}" inputmode="numeric"></label>
+      <label>CSOSN (Simples Nacional)<input name="csosn" value="${esc(cfg.csosn)}" inputmode="numeric"></label>
+      <label>Origem da mercadoria<select name="origem">${[[0,'0 · Nacional'],[1,'1 · Importação direta'],[2,'2 · Estrangeira (mercado interno)']].map(([v,t])=>`<option value="${v}" ${cfg.origem==v?'selected':''}>${t}</option>`).join('')}</select></label>
+    </div>
+    <label style="margin-top:12px">Observação na nota (opcional)<input name="obs" value="${esc(cfg.obs||'')}" placeholder="Ex.: Documento emitido por ME optante pelo Simples Nacional"></label>
+    <p class="mut" style="font-size:12px;margin:8px 0">NCM, CFOP e CSOSN são definidos pelo contador. Deixe em <b>Homologação</b> até a primeira nota de teste sair certa.</p>
+    <button class="btn">Salvar configuração</button>
+  </form>
+  <div class="sec" style="max-width:720px"><h4>Webhook da Notaas</h4><p class="mut" style="font-size:13px;margin:0 0 6px">Cadastre este endereço na Notaas (eventos nfe.issued, nfe.error, nfe.cancelled):</p>
+    <div style="display:flex;gap:8px"><input readonly value="${wh}" id="nf-wh"><button class="btn out sm" id="nf-whc" type="button">Copiar</button></div></div>
+  <div class="sec" style="max-width:720px"><h4>NCM por produto</h4><p class="mut" style="font-size:13px;margin:0 0 8px">Em branco usa o NCM padrão.</p>
+    ${(prods||[]).map(x=>`<div class="linha" style="gap:10px;align-items:center"><span>${esc(x.nome)} <span class="mut">· ${esc(x.categoria||'')}</span></span><input data-ncm="${esc(x.id)}" value="${esc(x.ncm||'')}" placeholder="${esc(cfg.ncm_padrao)}" inputmode="numeric" style="max-width:130px"></div>`).join('')}
+    <button class="btn out sm" id="nf-ncm" style="margin-top:10px">Salvar NCMs</button></div>`;
+  $('#nf-whc').onclick=async()=>{try{await navigator.clipboard.writeText(wh);toast('Copiado')}catch(_){}};
+  $('#nf-teste').onclick=async e=>{e.target.disabled=true;try{const r=await nfChamar({acao:'teste'});toast(r.chave_ok?'Conexão com a Notaas OK':'A Notaas recusou a chave (HTTP '+r.http+')')}catch(err){toast('Falhou: '+err.message)}e.target.disabled=false};
+  $('#nf-cfg').onsubmit=async e=>{e.preventDefault();const f=e.target;
+    const reg={ativo:f.ativo.checked,ambiente:+f.ambiente.value,serie:+f.serie.value||1,natureza:f.natureza.value.trim()||'Venda de mercadoria',ncm_padrao:f.ncm_padrao.value.replace(/\D/g,''),cfop_dentro:f.cfop_dentro.value.replace(/\D/g,''),cfop_fora:f.cfop_fora.value.replace(/\D/g,''),csosn:f.csosn.value.replace(/\D/g,''),origem:+f.origem.value,obs:f.obs.value.trim()||null,atualizado_em:new Date().toISOString()};
+    if(reg.ncm_padrao.length!==8){toast('NCM padrão precisa ter 8 dígitos');return}
+    if(reg.ativo&&reg.ambiente===1&&!confirm('Ligar a emissão automática em PRODUÇÃO? As notas passam a ter valor fiscal.'))return;
+    const {error}=await sb.from('config_fiscal').update(reg).eq('id',1);toast(error?'Erro: '+error.message:'Configuração salva')};
+  $('#nf-ncm').onclick=async()=>{const ups=[...document.querySelectorAll('[data-ncm]')].map(i=>({id:i.dataset.ncm,ncm:i.value.replace(/\D/g,'')||null}));
+    if(ups.some(u=>u.ncm&&u.ncm.length!==8)){toast('Cada NCM precisa ter 8 dígitos');return}
+    for(const u of ups){const {error}=await sb.from('produtos').update({ncm:u.ncm}).eq('id',u.id);if(error){toast('Erro: '+error.message);return}}toast('NCMs salvos')};
+}
+function ir(a){aba=['resumo','pedidos','produtos','estoque','clientes','cupons','nota'].includes(a)?a:'resumo';history.replaceState(null,'','#'+aba);
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.aba===aba));
-  ({resumo,pedidos:telaPedidos,produtos:telaProdutos,estoque,clientes,cupons:telaCupons})[aba]();}
+  ({resumo,pedidos:telaPedidos,produtos:telaProdutos,estoque,clientes,cupons:telaCupons,nota:telaNota})[aba]();}
 
 async function carregarPedidos(){
   const {data,error}=await sb.from('pedidos').select('*,itens_pedido(*)').order('criado_em',{ascending:false}).limit(1000);
@@ -556,6 +630,7 @@ function abrirPedido(id){
     </div>
     ${p.status==='aguardando'?`<p class="mut" style="font-size:12px;margin:10px 0 0">Pedidos sem pagamento são cancelados sozinhos depois de 24h. Use "Confirmar pagamento manual" só se o cliente pagou por fora (ex.: Pix direto).</p>`:''}
   </div>
+  ${p.pago_em?`<div class="sec"><h4>Nota fiscal</h4>${nfBloco(p)}</div>`:''}
   <div class="sec"><h4>Peças</h4>${p.itens_pedido.map(i=>`<div class="it"><img src="${img(i.produto_id,i.cor)}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(i.nome)}</b><div class="mut" style="font-size:13px">${i.cor?`Cor <b style="color:#000">${esc(corNome(i.produto_id,i.cor))}</b> · `:''}Tamanho <b style="color:#000">${esc(i.tamanho)}</b> · ${i.quantidade}x ${brl(i.preco_centavos)}</div></div><b>${brl(i.preco_centavos*i.quantidade)}</b></div>`).join('')}
     <div style="margin-top:8px"><div class="linha"><span>Subtotal</span><span>${brl(p.subtotal_centavos)}</span></div>${p.desconto_centavos?`<div class="linha" style="color:var(--ok)"><span>Desconto · cupom ${esc(p.cupom||"")}</span><span>−${brl(p.desconto_centavos)}</span></div>`:""}<div class="linha"><span>Frete (${esc(({pac:'Econômico',sedex:'Expresso'})[p.frete_tipo]||p.frete_tipo||'—')})</span><span>${brl(p.frete_centavos)}</span></div><div class="linha t"><span>Total</span><span>${brl(p.total_centavos)}</span></div>
     <div class="mut" style="font-size:13px;margin-top:6px">Pagamento: ${p.pagamento==='cartao'?'Cartão':p.pagamento==='pix'?'Pix':esc(p.pagamento||'—')}${p.infinitepay?.installments>1?` em ${p.infinitepay.installments}x`:''}${p.infinitepay?.receipt_url?` · <a href="${esc(p.infinitepay.receipt_url)}" target="_blank" rel="noopener">comprovante</a>`:''}</div></div></div>
@@ -570,6 +645,7 @@ function abrirPedido(id){
   dr.querySelector('[data-print]').onclick=()=>imprimir(p);
   dr.querySelector('[data-copiar]').onclick=async()=>{try{await navigator.clipboard.writeText(`${p.nome}\n${end1(e)}\n${e.bairro}\n${e.cidade}/${e.uf}\nCEP ${e.cep}`);toast('Endereço copiado')}catch(_){toast('Não foi possível copiar')}};
   dr.querySelector('[data-obs]').onclick=async b=>{await salvar(p,p.status,null,$('#obs').value);toast('Observação salva')};
+  nfLigar(p);
 }
 async function salvar(p,status,rastreio,obs){
   const {data,error}=await sb.rpc('admin_status_pedido',{p_id:p.id,p_status:status,p_rastreio:rastreio,p_obs:obs});
