@@ -42,10 +42,13 @@ const add=(id,t,q,c)=>{const p=byId(id);if(!p)return false;c=c||(p.cores&&p.core
 
 /* ---------- Supabase (só quando configurado) ---------- */
 const carregarSupabase=()=>new Promise((ok,erro)=>{if(window.supabase)return ok();const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";s.onload=ok;s.onerror=erro;document.head.appendChild(s)});
+/* link de "redefinir senha": guarda já no carregamento (antes de o Supabase limpar o endereço) */
+const VEIO_RECUPERAR=/type=recovery|nova-senha/.test(location.hash+location.search);
 const iniciarAuth=async()=>{
   if(DEMO){user=st.get("cria_demo_user",null);return}
   try{await carregarSupabase();sb=window.supabase.createClient(CRIA_CONFIG.supabaseUrl,CRIA_CONFIG.supabaseAnonKey);
     const {data}=await sb.auth.getSession();if(data.session)await aoEntrar(data.session.user);
+    if(VEIO_RECUPERAR&&data.session){history.replaceState(null,"",location.pathname);setTimeout(()=>abrir("nova-senha"),0)}
     /* nada de await do supabase aqui dentro: trava a sessão (deadlock do supabase-js) */
     sb.auth.onAuthStateChange((ev,ses)=>{setTimeout(()=>{if(ev==="SIGNED_IN"&&ses&&ses.user.id!==user?.id)aoEntrar(ses.user);if(ev==="SIGNED_OUT"){user=null;render()}if(ev==="PASSWORD_RECOVERY")abrir("nova-senha")},0)});
   }catch(e){console.warn("Supabase indisponível",e)}
