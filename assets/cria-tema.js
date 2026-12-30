@@ -14,7 +14,7 @@
     'html[data-tema=escuro] img img,html[data-tema=escuro] [style*="background-image"] img{filter:none}'+
     '.cria-tema-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;padding:0;font:inherit}'+
     '.cria-tema-btn svg{width:18px;height:18px}'+
-    '.cria-tema-flut{position:fixed;left:16px;bottom:16px;z-index:9998;background:#fff;color:#000;border-color:#000;box-shadow:0 2px 10px rgba(0,0,0,.15)}';
+    '.cria-tema-hd{border:0;width:36px;height:36px;color:inherit}.cria-tema-hd svg{width:20px;height:20px}.cria-tema-flut{position:fixed;left:16px;bottom:16px;z-index:9998;background:#fff;color:#000;border-color:#000;box-shadow:0 2px 10px rgba(0,0,0,.15)}';
   var st=document.createElement('style');st.textContent=css;(document.head||d).appendChild(st);
 
   var lua='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
@@ -27,7 +27,10 @@
   var iniciar=function(){
     var alvo=document.querySelector('[data-tema-lugar]');
     if(alvo){alvo.appendChild(criar());return}
-    document.body.appendChild(criar('cria-tema-flut'));
+    // site: botão no topo, junto da busca/conta/sacola (o React redesenha o topo, então recoloca se sumir)
+    var hb=null;
+    var por=function(){var ac=document.querySelector('.lj-acoes');if(!ac)return;if(!hb)hb=criar('cria-tema-hd');if(hb.parentNode!==ac)ac.insertBefore(hb,ac.firstChild)};
+    por();new MutationObserver(por).observe(document.body,{childList:true,subtree:true});
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
 })();
