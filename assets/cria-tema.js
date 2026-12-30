@@ -11,7 +11,9 @@
     'html[data-tema=escuro] img,html[data-tema=escuro] video,html[data-tema=escuro] picture img,html[data-tema=escuro] canvas,html[data-tema=escuro] iframe,'+
     'html[data-tema=escuro] svg image,html[data-tema=escuro] [style*="background-image"],html[data-tema=escuro] [style*="background:#"],html[data-tema=escuro] [style*="background: #"],'+
     'html[data-tema=escuro] [style*="background-color"],html[data-tema=escuro] [data-tema-manter],html[data-tema=escuro] .lj-hero__html,html[data-tema=escuro] .lj-foot{filter:invert(1) hue-rotate(180deg)}'+
-    'html[data-tema=escuro] img img,html[data-tema=escuro] [style*="background-image"] img{filter:none}'+
+    'html[data-tema=escuro] img img,html[data-tema=escuro] [style*="background-image"] img,'+
+    'html[data-tema=escuro] .lj-hero__html img,html[data-tema=escuro] .lj-hero__html video,html[data-tema=escuro] .lj-hero__html canvas,html[data-tema=escuro] .lj-hero__html [style*="background-image"],'+
+    'html[data-tema=escuro] .lj-foot img,html[data-tema=escuro] [data-tema-manter] img{filter:none}'+
     '.cria-tema-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;padding:0;font:inherit}'+
     '.cria-tema-btn svg{width:18px;height:18px}'+
     '.cria-tema-hd{border:0;width:36px;height:36px;color:inherit}.cria-tema-hd svg{width:20px;height:20px}.cria-tema-flut{position:fixed;left:16px;bottom:16px;z-index:9998;background:#fff;color:#000;border-color:#000;box-shadow:0 2px 10px rgba(0,0,0,.15)}';
