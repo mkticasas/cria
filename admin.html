@@ -453,7 +453,7 @@ async function telaNota(){
       <label>NCM padrão<input name="ncm_padrao" value="${esc(cfg.ncm_padrao)}" inputmode="numeric"></label>
       <label>CFOP dentro de SP<input name="cfop_dentro" value="${esc(cfg.cfop_dentro)}" inputmode="numeric"></label>
       <label>CFOP outros estados<input name="cfop_fora" value="${esc(cfg.cfop_fora)}" inputmode="numeric"></label>
-      <label>Regime tributário (igual ao da Notaas)<select name="crt"><option value="1" ${cfg.crt==1?'selected':''}>Simples Nacional (CRT 1)</option><option value="3" ${cfg.crt==3?'selected':''}>Regime Normal (CRT 3)</option></select></label>
+      <label>Regime tributário (igual ao da Notaas)<select name="crt"><option value="1" ${cfg.crt==1?'selected':''}>Simples Nacional (CRT 1)</option><option value="3" ${cfg.crt==3?'selected':''}>Regime Normal (CRT 3)</option><option value="4" ${cfg.crt==4?'selected':''}>MEI (CRT 4)</option></select></label>
       <label data-simples>CSOSN (Simples Nacional)<input name="csosn" value="${esc(cfg.csosn)}" inputmode="numeric"></label>
       <label data-normal>CST do ICMS<input name="cst_icms" value="${esc(cfg.cst_icms)}" inputmode="numeric"></label>
       <label data-normal>Alíquota ICMS dentro de SP (%)<input name="aliq_icms" type="number" step="0.01" value="${cfg.aliq_icms}"></label>
