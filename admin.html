@@ -312,7 +312,7 @@ async function verCupom(cod){
     sb.from('cupom_pagamentos').select('*').eq('cupom',cod).order('pago_em',{ascending:false}),
     sb.rpc('relatorio_cupons',{p_de:null,p_ate:null})]);
   const r=(g||[]).find(x=>x.codigo===cod)||{};const sd=Number(r.comissao_centavos||0)-Number(r.pago_centavos||0);
-  const link=location.origin+location.pathname.replace(/admin\.html$/,'')+'?cupom='+encodeURIComponent(cod);
+  const link=location.origin+location.pathname.replace(/admin\.html$/,'')+'c/'+encodeURIComponent(cod);
   const [st,cl]=situacao(cp);
   dr.innerHTML=`<div class="top"><h2 class="anton">${esc(cod)}</h2><span class="st ${cl}">${st}</span><button class="x" aria-label="Fechar">×</button></div>
   <div class="sec"><h4>Cupom</h4><p style="margin:0 0 6px"><b>${descCupom(cp)}</b>${cp.minimo_centavos?` · compra mínima ${brl(cp.minimo_centavos)}`:''}${cp.limite_usos?` · até ${cp.limite_usos} usos`:''}</p>

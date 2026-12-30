@@ -1,5 +1,6 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>cria.</title><link rel="icon" type="image/png" sizes="32x32" href="assets/icones/favicon-32.png"><link rel="icon" href="assets/icones/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="assets/icones/favicon-180.png"><meta name="theme-color" content="#0a0a0a"><script>
 // GitHub Pages: manda qualquer endereço da loja (ex.: /produto/x) para o index, que abre a página certa
 (function(){var l=location,seg=l.pathname.split('/').filter(Boolean),gh=/\.github\.io$/.test(l.hostname),base=gh&&seg.length?'/'+seg.shift()+'/':'/';
+if(seg[0]&&seg[0].toLowerCase()==='c'&&seg[1]){l.replace(base+'?cupom='+encodeURIComponent(seg[1]));return}
 l.replace(base+'?p='+encodeURIComponent(seg.join('/'))+(l.search?'&'+l.search.slice(1):'')+l.hash)})();
 </script></head><body></body></html>
