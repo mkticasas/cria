@@ -37,7 +37,7 @@ h3{font-weight:400;font-size:20px;line-height:1.25}a{color:inherit}
 #intro{position:fixed;inset:0;z-index:100;background:var(--bk);display:grid;place-items:center;transition:opacity .7s .1s,visibility 0s .8s;cursor:pointer}
 #intro svg{width:min(330px,62vw);height:auto;overflow:visible;transition:transform .9s var(--e)}
 #intro path{fill:#fff;fill-opacity:0;stroke:#fff;stroke-width:.28;stroke-dasharray:1;stroke-dashoffset:1;animation:dr 1.5s .1s ease-in-out forwards,fi .6s 1.35s forwards}
-#intro path.dot{animation:dr 1.5s .1s forwards,fr .6s 1.35s forwards}
+#intro path.dot{animation:dr 1.5s .1s forwards,fi .6s 1.35s forwards}
 @keyframes dr{to{stroke-dashoffset:0}}@keyframes fi{to{fill-opacity:1}}@keyframes fr{to{fill:var(--rd);stroke:var(--rd);fill-opacity:1}}
 #intro p{position:absolute;left:24px;bottom:22px;font-size:14px;color:var(--gr)}
 #intro.off{opacity:0;visibility:hidden}#intro.off svg{transform:translateY(-16vh) scale(.8)}
