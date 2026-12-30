@@ -206,6 +206,8 @@ $('#f-login').addEventListener('submit',async e=>{
     b.disabled=false;
     if(error&&/rate|seconds/i.test(error.message)){esperarReenvio(error.message);return}
     if(error){$('#login-err').textContent=/registered|exists/i.test(error.message)?'Esse e-mail já tem senha. Use "Já tenho senha".':error.message;return}
+    // conta que já existe: o Supabase responde "ok" mas não manda e-mail nenhum
+    if(data.user&&Array.isArray(data.user.identities)&&!data.user.identities.length){$('#login-err').textContent='Esse e-mail já tem conta. Volte em "Já tenho senha" e use "Esqueci a senha" para criar uma nova.';return}
     $('#login-err').className='ok';
     $('#login-err').textContent=data.session?'Senha criada. Peça para liberarem seu acesso ao painel e entre de novo.':'Senha criada. Abra o e-mail de confirmação que enviamos e clique no link. Depois peça para liberarem seu acesso ao painel.';
     if(data.session)await sb.auth.signOut();
@@ -1039,11 +1041,17 @@ function esperarReenvio(msg){const e=$('#login-err'),b=$('#esqueci');clearInterv
   let t=Number((String(msg).match(/(\d+)\s*second/i)||[])[1])||60;e.className='err';b.disabled=true;b.style.opacity='.45';b.style.pointerEvents='none';
   const pinta=()=>{e.textContent=`Aguarde ${t}s e tente de novo.`};pinta();
   reenvioTimer=setInterval(()=>{t--;if(t<=0){clearInterval(reenvioTimer);b.disabled=false;b.style.opacity='';b.style.pointerEvents='';e.className='ok';e.textContent='Pronto, pode tocar em "Esqueci a senha" de novo.';return}pinta()},1000)}
-$('#esqueci').onclick=async()=>{const f=$('#f-login'),em=f.email.value.trim(),e=$('#login-err');e.className='err';
+let enviandoLink=false;
+$('#esqueci').onclick=async()=>{const f=$('#f-login'),em=f.email.value.trim(),e=$('#login-err'),b=$('#esqueci');e.className='err';
+  if(enviandoLink)return; // evita 2 e-mails seguidos (o 2º invalida o link do 1º)
   if(!/^\S+@\S+\.\S+$/.test(em)){e.textContent='Digite seu e-mail acima e toque de novo em "Esqueci a senha".';f.email.focus();return}
+  enviandoLink=true;b.style.pointerEvents='none';b.style.opacity='.45';e.className='mut';e.textContent='Enviando…';
   const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.href.split('#')[0]});
-  if(error){if(/rate|seconds/i.test(error.message))esperarReenvio(error.message);else e.textContent=error.message;return}
-  e.className='ok';e.textContent='Se esse e-mail tiver acesso, enviamos um link para criar uma nova senha. Confira também o spam.'};
+  enviandoLink=false;
+  if(error){b.style.pointerEvents='';b.style.opacity='';e.className='err';if(/rate|seconds/i.test(error.message))esperarReenvio(error.message);else e.textContent=error.message;return}
+  e.className='ok';
+  e.textContent='Link enviado! Abra o e-mail MAIS RECENTE (confira o lixo eletrônico). Para pedir outro, aguarde 1 minuto.';
+  setTimeout(()=>{b.style.pointerEvents='';b.style.opacity=''},60000)};
 $('#f-nova').addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target,e=$('#nova-err');e.textContent='';
   if(f.senha.value.length<8){e.textContent='Use pelo menos 8 caracteres.';return}
   if(f.senha.value!==f.senha2.value){e.textContent='As senhas não são iguais.';return}
