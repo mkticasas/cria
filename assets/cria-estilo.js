@@ -18,7 +18,9 @@ css.textContent=`.cria-est{display:flex;flex-wrap:wrap;align-items:center;gap:8p
 .lj-card.cria-est-off{display:none!important}
 .cria-est-vazio{grid-column:1/-1;padding:50px 0;text-align:center;color:#6b6b6b}`;
 document.head.appendChild(css);
-const idDe=c=>{const a=c.querySelector("a[href*='/produto/']");return a?a.getAttribute("href").split("/produto/")[1].split(/[?#]/)[0]:""};
+// o link do card usa o slug (ex.: cria-de-fe-faith-over-fear); converte para o id do produto
+const idDe=c=>{const a=c.querySelector("a[href*='/produto/']");if(!a)return "";const s=decodeURIComponent(a.getAttribute("href").split("/produto/")[1].split(/[?#]/)[0]);
+  const p=(window.__CATALOGO||[]).find(x=>x.slug===s||x.id===s);return p?p.id:s};
 function urlSet(){const u=new URL(location.href);atual?u.searchParams.set("estilo",atual):u.searchParams.delete("estilo");history.replaceState(history.state,"",u)}
 let ocupado=false,ultimaGrade=null;
 function aplicar(){
