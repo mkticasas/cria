@@ -142,6 +142,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafaf8}
       <button data-aba="estoque">Estoque</button>
       <button data-aba="clientes">Clientes</button>
       <button data-aba="cupons">Cupons</button>
+      <button data-aba="kits">Kits</button>
       <button data-aba="nota">Nota fiscal</button>
     </nav>
     <span id="aovivo" class="aovivo" title="Conectando…"><i></i><b>ao vivo</b></span>
@@ -233,7 +234,7 @@ async function kitsBox(){
   const c=$('#conteudo');if(!c)return;
   const {data:k}=await sb.from('kits_config').select('*').eq('id',1).maybeSingle();
   const fx=(k?.faixas||[]).slice().sort((a,b)=>a.qtd-b.qtd);
-  const linha=(f={})=>`<div class="kit-l" style="display:flex;gap:8px;align-items:center;margin-top:8px"><span>Levando</span><input type="number" min="2" max="20" value="${f.qtd||''}" placeholder="2" style="width:80px" data-k="qtd"><span>peças: </span><input type="number" min="1" max="90" step="0.5" value="${f.pct||''}" placeholder="10" style="width:90px" data-k="pct"><span>% off</span><button type="button" class="btn out sm" data-krm>Remover</button></div>`;
+  const linha=(f={})=>`<div class="kit-l" style="display:flex;gap:8px;align-items:center;margin-top:8px"><span>Levando</span><input type="number" min="2" max="20" value="${f.qtd||''}" placeholder="qtd" style="width:80px" data-k="qtd"><span>peças: </span><input type="number" min="1" max="90" step="0.5" value="${f.pct||''}" placeholder="%" style="width:90px" data-k="pct"><span>% off</span><button type="button" class="btn out sm" data-krm>Remover</button></div>`;
   const box=document.createElement('div');box.className='sec';box.style.maxWidth='720px';
   box.innerHTML=`<h4>Kits · leve mais, pague menos</h4>
     <p class="mut" style="font-size:13px;margin:0 0 8px">Peças do <b>mesmo valor</b> se somam (ex.: 2 oversized de R$ 129,99). Vale a maior faixa atingida. Não acumula com cupom: o site aplica o maior desconto.</p>
@@ -253,6 +254,7 @@ async function kitsBox(){
     e.target.disabled=true;const {error}=await sb.from('kits_config').update({ativo,faixas,atualizado_em:new Date().toISOString()}).eq('id',1);e.target.disabled=false;
     toast(error?'Erro: '+error.message:(ativo?'Kits salvos e ligados na loja':'Kits salvos (desligados)'))};
 }
+function telaKits(){const c=$('#conteudo');c.innerHTML='<div class="head"><h1 class="anton">Kits</h1></div>';kitsBox()}
 async function telaCupons(){
   const c=$('#conteudo');c.innerHTML='<p class="mut">Carregando…</p>';
   const [{data:lista,error:e1},{data:rel,error:e2},{data:geral},{data:pags}]=await Promise.all([
@@ -486,9 +488,9 @@ async function telaNota(){
     if(ups.some(u=>u.ncm&&u.ncm.length!==8)){toast('Cada NCM precisa ter 8 dígitos');return}
     for(const u of ups){const {error}=await sb.from('produtos').update({ncm:u.ncm}).eq('id',u.id);if(error){toast('Erro: '+error.message);return}}toast('NCMs salvos')};
 }
-function ir(a){aba=['resumo','pedidos','produtos','estoque','clientes','cupons','nota'].includes(a)?a:'resumo';history.replaceState(null,'','#'+aba);
+function ir(a){aba=['resumo','pedidos','produtos','estoque','clientes','cupons','kits','nota'].includes(a)?a:'resumo';history.replaceState(null,'','#'+aba);
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.aba===aba));
-  ({resumo,pedidos:telaPedidos,produtos:telaProdutos,estoque,clientes,cupons:async()=>{await telaCupons();kitsBox()},nota:telaNota})[aba]();}
+  ({resumo,pedidos:telaPedidos,produtos:telaProdutos,estoque,clientes,cupons:telaCupons,kits:telaKits,nota:telaNota})[aba]();}
 
 async function carregarPedidos(){
   const {data,error}=await sb.from('pedidos').select('*,itens_pedido(*)').order('criado_em',{ascending:false}).limit(1000);
