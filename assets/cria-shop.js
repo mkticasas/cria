@@ -14,7 +14,7 @@ const CDN="https://dcdn-us.mitiendanube.com/stores/008/516/662/";
 const img=u=>!u?"":u.startsWith("./")?AB+u.slice(2):u.startsWith("http")?u:CDN+"products/"+u+"-640-0.webp";
 let P=[{"id": "0", "nome": "Camiseta Oversized Eu Sou Cris", "preco": 149.9, "fotos": ["./assets/fotos/u-cris.jpg", "./assets/fotos/b-cris.jpg"], "slug": "oversized-eu-sou-cris"}, {"id": "381620630", "nome": "Camiseta Oversized Cria Chinelo Preta", "preco": 149.9, "fotos": ["./assets/fotos/u-chineloPreta.jpg", "./assets/fotos/b-chineloPreta.jpg"], "slug": "oversized-cria-chinelo-preta"}, {"id": "381620859", "nome": "Camiseta Oversized Cria Azul Preta", "preco": 159.9, "fotos": ["./assets/fotos/u-azulPreta.jpg", "./assets/fotos/b-azulPreta.jpg"], "slug": "oversized-cria-azul-preta"}, {"id": "381621114", "nome": "Camiseta Oversized Verde Garrafa Estampada", "preco": 159.9, "fotos": ["./assets/fotos/u-verdeEstampada.jpg", "./assets/fotos/b-verdeEstampada.jpg"], "slug": "oversized-verde-garrafa-estampada"}, {"id": "381621563", "nome": "Camiseta Oversized Cria Preta", "preco": 139.9, "fotos": ["./assets/fotos/u-preta.jpg", "./assets/fotos/b-preta.jpg"], "slug": "oversized-cria-preta"}, {"id": "381618490", "nome": "Camiseta Oversized Cria Wave Off-white", "preco": 159.9, "fotos": ["./assets/fotos/u-wave.jpg", "./assets/fotos/b-wave.jpg"], "slug": "oversized-cria-wave-off-white"}, {"id": "381619278", "nome": "Camiseta Oversized Cria Estrela Verde Garrafa", "preco": 169.9, "fotos": ["./assets/fotos/u-estrela.jpg", "./assets/fotos/b-estrela.jpg"], "slug": "oversized-cria-estrela-verde-garrafa"}, {"id": "381619830", "nome": "Camiseta Oversized Cria Gótica Off-white", "preco": 149.9, "fotos": ["./assets/fotos/u-gotica.jpg", "./assets/fotos/b-gotica.jpg"], "slug": "oversized-cria-gotica-off-white"}, {"id": "381620179", "nome": "Camiseta Oversized Desacredita Não", "preco": 149.9, "fotos": ["./assets/fotos/u-desacredita.jpg", "./assets/fotos/b-desacredita.jpg"], "slug": "oversized-desacredita-nao"}, {"id": "381620395", "nome": "Camiseta Oversized Cria Chinelo Off-white", "preco": 149.9, "fotos": ["./assets/fotos/u-chineloOff.jpg", "./assets/fotos/b-chineloOff.jpg"], "slug": "oversized-cria-chinelo-off-white"}];
 let catReal=false;
-const usarCat=c=>{if(c&&c.length){P=c.map(p=>({id:p.id,nome:p.nome,preco:p.preco,fotos:p.fotos,slug:p.slug,cores:p.cores||[]}));catReal=true}};
+const usarCat=c=>{if(c&&c.length){P=c.map(p=>({id:p.id,nome:p.nome,preco:p.preco,fotos:p.fotos,slug:p.slug,cores:p.cores||[],categoria:p.categoria||""}));catReal=true}};
 /* tira da sacola peças que saíram do catálogo (senão o contador mostra item que não aparece) */
 const limparCart=()=>{if(!catReal||typeof cart==="undefined")return;const n=cart.length;cart=cart.filter(i=>{const p=byId(i.id);if(!p)return false;if(i.c&&p.cores&&p.cores.length&&!p.cores.some(x=>x.id===i.c))i.c=p.cores[0].id;return true});if(cart.length!==n)salvarCart()};
 usarCat(window.__CATALOGO);window.addEventListener("cria:catalogo",e=>{usarCat(e.detail);try{limparCart();pintarBadge();render()}catch(_){}});
@@ -256,7 +256,7 @@ const renderSacola=()=>{
   const n=qtdTotal();
   dr.innerHTML=`<div class="cs-top"><h2>Sacola${n?` (${n})`:""}</h2><button class="cs-x" type="button" data-cs-fechar aria-label="Fechar sacola">×</button></div>
   <div class="cs-body">${cart.length?cart.map((i,k)=>itemHtml(i,k,true)).join(""):`<div class="cs-vazio"><p>Sua sacola está vazia.</p><button class="cs-btn out" type="button" data-cs-fechar>Ver produtos</button></div>`}</div>
-  ${cart.length?`<div class="cs-foot">${kitInfo().desc?`<div class="cs-row"><span>Subtotal</span><span>${brl(subtotal())}</span></div><div class="cs-row" style="color:#0a7a3d"><span>Desconto kit (${kitInfo().melhor.pct}% off)</span><span>−${brl(kitInfo().desc)}</span></div>`:""}<div class="cs-row t"><span>${kitInfo().desc?"Total das peças":"Subtotal"}</span><span>${brl(subtotal()-kitInfo().desc)}</span></div>${kitNota()}<p class="cs-note">Frete calculado no próximo passo. Pix ou cartão em até 12x.</p>
+  ${cart.length?`<div class="cs-foot">${kitInfo().desc?`<div class="cs-row"><span>Subtotal</span><span>${brl(subtotal())}</span></div><div class="cs-row" style="color:#0a7a3d"><span>Desconto kit</span><span>−${brl(kitInfo().desc)}</span></div>`:""}<div class="cs-row t"><span>${kitInfo().desc?"Total das peças":"Subtotal"}</span><span>${brl(subtotal()-kitInfo().desc)}</span></div>${kitNota()}<p class="cs-note">Frete calculado no próximo passo. Pix ou cartão em até 12x.</p>
   <button class="cs-btn" type="button" data-cs-ir="checkout">Finalizar compra</button><button class="cs-btn out" type="button" data-cs-fechar>Continuar comprando</button>
   ${user?`<p class="cs-note">Sacola salva na sua conta.</p>`:`<p class="cs-note"><button class="cs-link" type="button" data-cs-ir="entrar">Entre</button> para salvar a sacola no seu perfil.</p>`}</div>`:""}`;
 };
@@ -299,27 +299,41 @@ let cupom=st.get("cria_cupom",null),cupomMsg="",cupomCarregando=false;
 try{const q=new URLSearchParams(location.search).get("cupom");if(q){cupom={codigo:q.trim().toUpperCase(),pendente:true};st.set("cria_cupom",cupom)}}catch(e){}
 const descCupom=()=>{if(!cupom||cupom.pendente)return 0;const s=subtotal();if(s<(cupom.minimo||0))return 0;
   const d=cupom.tipo==="percentual"?Math.round(s*cupom.valor/100):Math.min(cupom.valor,s);return Math.max(0,Math.min(d,s-100))};
-/* ---------- kits: leve mais, pague menos (peças do mesmo valor somam) ---------- */
+/* ---------- kits: regras do painel (% off ou preço fixo, por linha ou todas) ---------- */
 let KIT=null;
+const normKit=f=>{const tipo=f.tipo==="fixo"?"fixo":"pct";const valor=+(f.valor!=null?f.valor:f.pct);return {qtd:+f.qtd,categoria:f.categoria||null,tipo,valor}};
 const carregarKit=async()=>{try{const {data}=await sb.from("kits_config").select("ativo,faixas").eq("id",1).maybeSingle();
-  KIT=data&&data.ativo&&Array.isArray(data.faixas)&&data.faixas.length?{faixas:data.faixas.map(f=>({qtd:+f.qtd,pct:+f.pct})).filter(f=>f.qtd>1&&f.pct>0).sort((a,b)=>a.qtd-b.qtd)}:null;
-  if(KIT&&!KIT.faixas.length)KIT=null;selosKit();if(view==="sacola")renderSacola()}catch(e){}};
-const kitInfo=()=>{if(!KIT)return {desc:0};const g={};
-  cart.forEach(i=>{const p=byId(i.id);if(!p)return;const c=Math.round(p.preco*100);g[c]=(g[c]||0)+i.q});
-  let desc=0,melhor=null,prox=null;
-  Object.entries(g).forEach(([preco,n])=>{const f=KIT.faixas.filter(x=>n>=x.qtd).pop();if(f){desc+=Math.round(+preco*n*f.pct/100);if(!melhor||f.pct>melhor.pct)melhor={...f,n}}
-    const nx=KIT.faixas.find(x=>x.qtd>n);if(nx&&(!prox||nx.qtd-n<prox.faltam))prox={faltam:nx.qtd-n,pct:nx.pct}});
-  return {desc,melhor,prox}};
+  const fx=data&&data.ativo&&Array.isArray(data.faixas)?data.faixas.map(normKit).filter(f=>f.qtd>1&&f.valor>0):[];
+  KIT=fx.length?{faixas:fx.sort((a,b)=>a.qtd-b.qtd)}:null;selosKit();if(view==="sacola")renderSacola()}catch(e){}};
+// mesmo cálculo do servidor (criar-pagamento)
+const calcKit=(units,regras)=>{let desc=0;const usados=new Set(),aplic=[];
+  const fixas=regras.filter(r=>r.tipo==="fixo"),pcts=regras.filter(r=>r.tipo==="pct");
+  const cats=[...new Set(fixas.map(r=>r.categoria))].sort((a,b)=>(a===null)-(b===null));
+  cats.forEach(cat=>{const livres=units.map((u,k)=>k).filter(k=>!usados.has(k)&&(cat===null||units[k].cat===cat)).sort((a,b)=>units[b].preco-units[a].preco);
+    const r=fixas.filter(x=>x.categoria===cat&&x.qtd<=livres.length).sort((a,b)=>b.qtd-a.qtd)[0];if(!r)return;
+    const pega=livres.slice(0,r.qtd),soma=pega.reduce((t,k)=>t+units[k].preco,0),d=soma-Math.round(r.valor);
+    if(d>0){desc+=d;pega.forEach(k=>usados.add(k));aplic.push(r)}});
+  const g={};units.forEach((u,k)=>{if(usados.has(k))return;const temCat=pcts.some(r=>r.categoria&&r.categoria===u.cat);const ch=temCat?"c:"+u.cat:"p:"+u.preco;(g[ch]=g[ch]||{cat:temCat?u.cat:null,n:0,soma:0});g[ch].n++;g[ch].soma+=u.preco});
+  Object.values(g).forEach(x=>{const r=pcts.filter(y=>y.categoria===x.cat&&y.qtd<=x.n).sort((a,b)=>b.qtd-a.qtd)[0];if(r){desc+=Math.round(x.soma*r.valor/100);aplic.push(r)}});
+  return {desc,aplic}};
+const kitUnits=()=>{const u=[];cart.forEach(i=>{const p=byId(i.id);if(!p)return;for(let n=0;n<i.q;n++)u.push({preco:Math.round(p.preco*100),cat:p.categoria||""})});return u};
+const regraTxt=r=>`Leve ${r.qtd}${r.categoria?" "+r.categoria:""}${r.tipo==="fixo"?` por ${brl(r.valor)}`:`: ${r.valor}% off`}`;
+const kitInfo=()=>{if(!KIT)return {desc:0};const units=kitUnits(),{desc,aplic}=calcKit(units,KIT.faixas);
+  let prox=null;KIT.faixas.forEach(r=>{const n=units.filter(u=>r.categoria?u.cat===r.categoria:true).length;
+    if(r.qtd>n&&n>0&&!aplic.includes(r)&&(!prox||r.qtd-n<prox.faltam))prox={faltam:r.qtd-n,r}});
+  return {desc,aplic,prox,melhor:aplic[0]||null}};
 const cupomVence=()=>descCupom()>0&&descCupom()>=kitInfo().desc;
 const desconto=()=>{const s=subtotal();return Math.max(0,Math.min(Math.max(descCupom(),kitInfo().desc),s-100))};
-const descRotulo=()=>cupomVence()?`Desconto (${esc(cupom.codigo)})`:`Desconto kit${kitInfo().melhor?` (${kitInfo().melhor.pct}% off)`:""}`;
+const descRotulo=()=>cupomVence()?`Desconto (${esc(cupom.codigo)})`:"Desconto kit";
 const kitNota=()=>{if(!KIT)return"";const k=kitInfo();
-  if(k.prox)return `<p class="cs-kit">Adicione mais ${k.prox.faltam} peça${k.prox.faltam>1?"s":""} do mesmo valor e ganhe <b>${k.prox.pct}% off</b>.</p>`;
-  return k.desc?`<p class="cs-kit ok">Kit aplicado: <b>${k.melhor.pct}% off</b> nas peças.</p>`:""};
-const kitTexto=()=>KIT?KIT.faixas.map(f=>`Leve ${f.qtd}: ${f.pct}% off`).join(" · "):"";
-/* selo na página do produto */
+  if(k.desc)return `<p class="cs-kit ok">Kit aplicado: <b>${k.aplic.map(r=>esc(regraTxt(r))).join(" + ")}</b>.</p>`;
+  if(k.prox)return `<p class="cs-kit">Adicione mais ${k.prox.faltam} peça${k.prox.faltam>1?"s":""} e ganhe: <b>${esc(regraTxt(k.prox.r))}</b>.</p>`;
+  return ""};
+/* selo na página do produto: só as regras que valem para a linha do produto */
 const selosKit=()=>{document.querySelectorAll(".cs-kit-pd").forEach(x=>x.remove());if(!KIT)return;
-  document.querySelectorAll(".lj-pd .lj-modal__comprar").forEach(b=>{const d=document.createElement("div");d.className="cs-kit-pd";d.textContent=kitTexto()+" (peças do mesmo valor)";b.parentNode.insertBefore(d,b)})};
+  const m=location.pathname.match(/\/produto\/([^/?#]+)/)||[];const p=P.find(x=>x.slug===m[1]||x.id===m[1]);const cat=p?p.categoria:null;
+  const rs=KIT.faixas.filter(r=>!r.categoria||r.categoria===cat);if(!rs.length)return;
+  document.querySelectorAll(".lj-pd .lj-modal__comprar").forEach(b=>{const d=document.createElement("div");d.className="cs-kit-pd";d.textContent=rs.map(regraTxt).join(" · ")+(rs.some(r=>!r.categoria&&r.tipo==="pct")?" (peças do mesmo valor)":"");b.parentNode.insertBefore(d,b)})};
 new MutationObserver(()=>{if(KIT&&document.querySelector(".lj-pd .lj-modal__comprar")&&!document.querySelector(".cs-kit-pd"))selosKit()}).observe(document.documentElement,{childList:true,subtree:true});
 const totalCom=fr=>subtotal()-desconto()+(fr?fr.centavos:0);
 const aplicarCupom=async cod=>{

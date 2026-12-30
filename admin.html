@@ -232,27 +232,42 @@ const situacao=c=>{const h=new Date().toISOString().slice(0,10);
 /* ===== Kits: leve mais, pague menos ===== */
 async function kitsBox(){
   const c=$('#conteudo');if(!c)return;
-  const {data:k}=await sb.from('kits_config').select('*').eq('id',1).maybeSingle();
-  const fx=(k?.faixas||[]).slice().sort((a,b)=>a.qtd-b.qtd);
-  const linha=(f={})=>`<div class="kit-l" style="display:flex;gap:8px;align-items:center;margin-top:8px"><span>Levando</span><input type="number" min="2" max="20" value="${f.qtd||''}" placeholder="qtd" style="width:80px" data-k="qtd"><span>peças: </span><input type="number" min="1" max="90" step="0.5" value="${f.pct||''}" placeholder="%" style="width:90px" data-k="pct"><span>% off</span><button type="button" class="btn out sm" data-krm>Remover</button></div>`;
-  const box=document.createElement('div');box.className='sec';box.style.maxWidth='720px';
-  box.innerHTML=`<h4>Kits · leve mais, pague menos</h4>
-    <p class="mut" style="font-size:13px;margin:0 0 8px">Peças do <b>mesmo valor</b> se somam (ex.: 2 oversized de R$ 129,99). Vale a maior faixa atingida. Não acumula com cupom: o site aplica o maior desconto.</p>
-    <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="kit-ativo" ${k?.ativo?'checked':''} style="width:auto"> Kits ligados na loja</label>
-    <div id="kit-fx">${(fx.length?fx:[{qtd:2},{qtd:3}]).map(linha).join('')}</div>
-    <div class="acoes" style="margin-top:10px"><button type="button" class="btn out sm" id="kit-add">+ Faixa</button><button type="button" class="btn sm" id="kit-salvar">Salvar kits</button></div>`;
+  const [{data:k},{data:ps}]=await Promise.all([sb.from('kits_config').select('*').eq('id',1).maybeSingle(),sb.from('produtos').select('categoria').eq('ativo',true)]);
+  const linhas=[...new Set((ps||[]).map(x=>x.categoria).filter(Boolean))].sort();
+  const fx=(k?.faixas||[]).map(f=>({qtd:+f.qtd,categoria:f.categoria||'',tipo:f.tipo==='fixo'?'fixo':'pct',valor:+(f.valor??f.pct)})).sort((a,b)=>(a.categoria||'').localeCompare(b.categoria||'')||a.qtd-b.qtd);
+  const reais=v=>(v/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const linha=(f={tipo:'pct'})=>`<div class="kit-l" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #e5e5e5">
+    <select data-k="cat" style="width:auto"><option value="">Todas as linhas (peças do mesmo valor)</option>${linhas.map(l=>`<option ${f.categoria===l?'selected':''}>${esc(l)}</option>`).join('')}</select>
+    <span>levando</span><input type="number" min="2" max="20" value="${f.qtd||''}" placeholder="qtd" style="width:72px" data-k="qtd"><span>peças</span>
+    <select data-k="tipo" style="width:auto"><option value="pct" ${f.tipo!=='fixo'?'selected':''}>% de desconto</option><option value="fixo" ${f.tipo==='fixo'?'selected':''}>preço fixo do kit (R$)</option></select>
+    <input data-k="val" style="width:110px" value="${f.valor?(f.tipo==='fixo'?reais(f.valor):f.valor):''}" placeholder="${f.tipo==='fixo'?'0,00':'%'}" inputmode="decimal" ${f.tipo==='fixo'?'data-cent':''}>
+    <button type="button" class="btn out sm" data-krm>Remover</button></div>`;
+  const box=document.createElement('div');box.className='sec';box.style.maxWidth='900px';
+  box.innerHTML=`<h4>Regras de kit · leve mais, pague menos</h4>
+    <p class="mut" style="font-size:13px;margin:0 0 8px">Exemplos: <b>Básicas · levando 2 · preço fixo R$ 199,90</b> ou <b>Todas as linhas · levando 3 · 15%</b>. Em cada linha vale a maior quantidade atingida; peças a mais pagam o preço normal. Não acumula com cupom: o site aplica o maior desconto.</p>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:8px 0"><input type="checkbox" id="kit-ativo" ${k?.ativo?'checked':''} style="width:auto"> Kits ligados na loja</label>
+    <div id="kit-fx">${(fx.length?fx:[{tipo:'pct'}]).map(linha).join('')}</div>
+    <div class="acoes" style="margin-top:12px"><button type="button" class="btn out sm" id="kit-add">+ Nova regra</button><button type="button" class="btn sm" id="kit-salvar">Salvar regras</button></div>`;
   const head=c.querySelector('.head');head?head.after(box):c.prepend(box);
-  const ligar=()=>box.querySelectorAll('[data-krm]').forEach(b=>b.onclick=()=>b.closest('.kit-l').remove());ligar();
+  const ligar=()=>box.querySelectorAll('.kit-l').forEach(l=>{
+    l.querySelector('[data-krm]').onclick=()=>l.remove();
+    const v=l.querySelector('[data-k=val]');
+    const ajusta=()=>{if(l.querySelector('[data-k=tipo]').value==='fixo'){v.setAttribute('data-cent','');v.placeholder='0,00';v.oninput=()=>centMask(v)}else{v.removeAttribute('data-cent');v.placeholder='%';v.oninput=null}};
+    l.querySelector('[data-k=tipo]').onchange=()=>{v.value='';ajusta()};ajusta()});
+  ligar();
   box.querySelector('#kit-add').onclick=()=>{box.querySelector('#kit-fx').insertAdjacentHTML('beforeend',linha());ligar()};
   box.querySelector('#kit-salvar').onclick=async e=>{
-    const faixas=[...box.querySelectorAll('.kit-l')].map(l=>({qtd:parseInt(l.querySelector('[data-k=qtd]').value,10),pct:parseFloat(l.querySelector('[data-k=pct]').value)})).filter(f=>f.qtd||f.pct);
-    if(faixas.some(f=>!(f.qtd>=2)||!(f.pct>0&&f.pct<=90))){toast('Cada faixa precisa de quantidade (2 ou mais) e % entre 0 e 90');return}
-    if(new Set(faixas.map(f=>f.qtd)).size!==faixas.length){toast('Tem quantidade repetida');return}
-    faixas.sort((a,b)=>a.qtd-b.qtd);
+    const faixas=[...box.querySelectorAll('.kit-l')].map(l=>{const tipo=l.querySelector('[data-k=tipo]').value,raw=l.querySelector('[data-k=val]').value;
+      const valor=tipo==='fixo'?parseInt(raw.replace(/\D/g,''),10)||0:parseFloat(raw.replace(',','.'))||0;
+      return {categoria:l.querySelector('[data-k=cat]').value||null,qtd:parseInt(l.querySelector('[data-k=qtd]').value,10)||0,tipo,valor}}).filter(f=>f.qtd||f.valor);
+    if(faixas.some(f=>f.qtd<2)){toast('Cada regra precisa de 2 peças ou mais');return}
+    if(faixas.some(f=>f.tipo==='pct'&&!(f.valor>0&&f.valor<=90))){toast('O % precisa estar entre 0 e 90');return}
+    if(faixas.some(f=>f.tipo==='fixo'&&!(f.valor>=100))){toast('Informe o preço do kit');return}
+    const ch=faixas.map(f=>(f.categoria||'*')+'|'+f.qtd);if(new Set(ch).size!==ch.length){toast('Tem regra repetida (mesma linha e quantidade)');return}
     const ativo=box.querySelector('#kit-ativo').checked;
-    if(ativo&&!faixas.length){toast('Cadastre pelo menos uma faixa para ligar os kits');return}
+    if(ativo&&!faixas.length){toast('Cadastre pelo menos uma regra para ligar os kits');return}
     e.target.disabled=true;const {error}=await sb.from('kits_config').update({ativo,faixas,atualizado_em:new Date().toISOString()}).eq('id',1);e.target.disabled=false;
-    toast(error?'Erro: '+error.message:(ativo?'Kits salvos e ligados na loja':'Kits salvos (desligados)'))};
+    toast(error?'Erro: '+error.message:(ativo?'Regras salvas e ligadas na loja':'Regras salvas (kits desligados)'))};
 }
 function telaKits(){const c=$('#conteudo');c.innerHTML='<div class="head"><h1 class="anton">Kits</h1></div>';kitsBox()}
 async function telaCupons(){
