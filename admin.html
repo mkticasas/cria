@@ -228,6 +228,31 @@ const descCupom=c=>c.tipo==='percentual'?`${c.valor}% off`:`${brl(c.valor)} off`
 const comissaoTxt=c=>c.comissao_valor?(c.comissao_tipo==='fixo'?`${brl(c.comissao_valor)} por compra`:`${c.comissao_valor}% das vendas`):'sem comissão';
 const situacao=c=>{const h=new Date().toISOString().slice(0,10);
   if(!c.ativo)return ['Pausado','cancelado'];if(c.fim&&c.fim<h)return ['Expirado','cancelado'];if(c.inicio&&c.inicio>h)return ['Agendado','aguardando'];return ['Ativo','entregue']};
+/* ===== Kits: leve mais, pague menos ===== */
+async function kitsBox(){
+  const c=$('#conteudo');if(!c)return;
+  const {data:k}=await sb.from('kits_config').select('*').eq('id',1).maybeSingle();
+  const fx=(k?.faixas||[]).slice().sort((a,b)=>a.qtd-b.qtd);
+  const linha=(f={})=>`<div class="kit-l" style="display:flex;gap:8px;align-items:center;margin-top:8px"><span>Levando</span><input type="number" min="2" max="20" value="${f.qtd||''}" placeholder="2" style="width:80px" data-k="qtd"><span>peças: </span><input type="number" min="1" max="90" step="0.5" value="${f.pct||''}" placeholder="10" style="width:90px" data-k="pct"><span>% off</span><button type="button" class="btn out sm" data-krm>Remover</button></div>`;
+  const box=document.createElement('div');box.className='sec';box.style.maxWidth='720px';
+  box.innerHTML=`<h4>Kits · leve mais, pague menos</h4>
+    <p class="mut" style="font-size:13px;margin:0 0 8px">Peças do <b>mesmo valor</b> se somam (ex.: 2 oversized de R$ 129,99). Vale a maior faixa atingida. Não acumula com cupom: o site aplica o maior desconto.</p>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="kit-ativo" ${k?.ativo?'checked':''} style="width:auto"> Kits ligados na loja</label>
+    <div id="kit-fx">${(fx.length?fx:[{qtd:2},{qtd:3}]).map(linha).join('')}</div>
+    <div class="acoes" style="margin-top:10px"><button type="button" class="btn out sm" id="kit-add">+ Faixa</button><button type="button" class="btn sm" id="kit-salvar">Salvar kits</button></div>`;
+  const head=c.querySelector('.head');head?head.after(box):c.prepend(box);
+  const ligar=()=>box.querySelectorAll('[data-krm]').forEach(b=>b.onclick=()=>b.closest('.kit-l').remove());ligar();
+  box.querySelector('#kit-add').onclick=()=>{box.querySelector('#kit-fx').insertAdjacentHTML('beforeend',linha());ligar()};
+  box.querySelector('#kit-salvar').onclick=async e=>{
+    const faixas=[...box.querySelectorAll('.kit-l')].map(l=>({qtd:parseInt(l.querySelector('[data-k=qtd]').value,10),pct:parseFloat(l.querySelector('[data-k=pct]').value)})).filter(f=>f.qtd||f.pct);
+    if(faixas.some(f=>!(f.qtd>=2)||!(f.pct>0&&f.pct<=90))){toast('Cada faixa precisa de quantidade (2 ou mais) e % entre 0 e 90');return}
+    if(new Set(faixas.map(f=>f.qtd)).size!==faixas.length){toast('Tem quantidade repetida');return}
+    faixas.sort((a,b)=>a.qtd-b.qtd);
+    const ativo=box.querySelector('#kit-ativo').checked;
+    if(ativo&&!faixas.length){toast('Cadastre pelo menos uma faixa para ligar os kits');return}
+    e.target.disabled=true;const {error}=await sb.from('kits_config').update({ativo,faixas,atualizado_em:new Date().toISOString()}).eq('id',1);e.target.disabled=false;
+    toast(error?'Erro: '+error.message:(ativo?'Kits salvos e ligados na loja':'Kits salvos (desligados)'))};
+}
 async function telaCupons(){
   const c=$('#conteudo');c.innerHTML='<p class="mut">Carregando…</p>';
   const [{data:lista,error:e1},{data:rel,error:e2},{data:geral},{data:pags}]=await Promise.all([
@@ -463,7 +488,7 @@ async function telaNota(){
 }
 function ir(a){aba=['resumo','pedidos','produtos','estoque','clientes','cupons','nota'].includes(a)?a:'resumo';history.replaceState(null,'','#'+aba);
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.aba===aba));
-  ({resumo,pedidos:telaPedidos,produtos:telaProdutos,estoque,clientes,cupons:telaCupons,nota:telaNota})[aba]();}
+  ({resumo,pedidos:telaPedidos,produtos:telaProdutos,estoque,clientes,cupons:async()=>{await telaCupons();kitsBox()},nota:telaNota})[aba]();}
 
 async function carregarPedidos(){
   const {data,error}=await sb.from('pedidos').select('*,itens_pedido(*)').order('criado_em',{ascending:false}).limit(1000);
@@ -680,7 +705,7 @@ function abrirPedido(id){
   ${p.pago_em&&p.status!=='cancelado'?`<div class="sec"><h4>Etiqueta de envio</h4>${etBloco(p)}</div>`:''}
   ${p.pago_em?`<div class="sec"><h4>Nota fiscal</h4>${nfBloco(p)}</div>`:''}
   <div class="sec"><h4>Peças</h4>${p.itens_pedido.map(i=>`<div class="it"><img src="${img(i.produto_id,i.cor)}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(i.nome)}</b><div class="mut" style="font-size:13px">${i.cor?`Cor <b style="color:#000">${esc(corNome(i.produto_id,i.cor))}</b> · `:''}Tamanho <b style="color:#000">${esc(i.tamanho)}</b> · ${i.quantidade}x ${brl(i.preco_centavos)}</div></div><b>${brl(i.preco_centavos*i.quantidade)}</b></div>`).join('')}
-    <div style="margin-top:8px"><div class="linha"><span>Subtotal</span><span>${brl(p.subtotal_centavos)}</span></div>${p.desconto_centavos?`<div class="linha" style="color:var(--ok)"><span>Desconto · cupom ${esc(p.cupom||"")}</span><span>−${brl(p.desconto_centavos)}</span></div>`:""}<div class="linha"><span>Frete (${esc(({pac:'Econômico',sedex:'Expresso'})[p.frete_tipo]||p.frete_tipo||'—')})</span><span>${brl(p.frete_centavos)}</span></div><div class="linha t"><span>Total</span><span>${brl(p.total_centavos)}</span></div>
+    <div style="margin-top:8px"><div class="linha"><span>Subtotal</span><span>${brl(p.subtotal_centavos)}</span></div>${p.desconto_centavos?`<div class="linha" style="color:var(--ok)"><span>Desconto · ${p.desconto_origem==="kit"?"kit":"cupom "+esc(p.cupom||"")}</span><span>−${brl(p.desconto_centavos)}</span></div>`:""}<div class="linha"><span>Frete (${esc(({pac:'Econômico',sedex:'Expresso'})[p.frete_tipo]||p.frete_tipo||'—')})</span><span>${brl(p.frete_centavos)}</span></div><div class="linha t"><span>Total</span><span>${brl(p.total_centavos)}</span></div>
     <div class="mut" style="font-size:13px;margin-top:6px">Pagamento: ${p.pagamento==='cartao'?'Cartão':p.pagamento==='pix'?'Pix':esc(p.pagamento||'—')}${p.infinitepay?.installments>1?` em ${p.infinitepay.installments}x`:''}${p.infinitepay?.receipt_url?` · <a href="${esc(p.infinitepay.receipt_url)}" target="_blank" rel="noopener">comprovante</a>`:''}</div></div></div>
   <div class="sec"><h4>Cliente</h4><b>${esc(p.nome)}</b><div>${esc(p.email)}</div><div>${fone(p.whatsapp)}</div><div class="mut">CPF ${cpf(p.cpf)||'—'}</div></div>
   <div class="sec"><h4>Entrega</h4><div>${esc(end1(e))}</div><div>${esc(end2(e))}</div>${p.codigo_rastreio?`<div style="margin-top:6px">Rastreio: <b>${esc(p.codigo_rastreio)}</b></div>`:''}</div>

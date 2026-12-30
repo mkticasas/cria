@@ -47,6 +47,7 @@ const VEIO_RECUPERAR=/type=recovery|nova-senha/.test(location.hash+location.sear
 const iniciarAuth=async()=>{
   if(DEMO){user=st.get("cria_demo_user",null);return}
   try{await carregarSupabase();sb=window.supabase.createClient(CRIA_CONFIG.supabaseUrl,CRIA_CONFIG.supabaseAnonKey);
+    carregarKit();
     const {data}=await sb.auth.getSession();if(data.session)await aoEntrar(data.session.user);
     if(VEIO_RECUPERAR&&data.session){history.replaceState(null,"",location.pathname);setTimeout(()=>abrir("nova-senha"),0)}
     /* nada de await do supabase aqui dentro: trava a sessão (deadlock do supabase-js) */
@@ -119,6 +120,8 @@ const CSS=`
 .cs-opt .v{margin-left:auto;font-weight:800;white-space:nowrap}
 .cs-tag{display:inline-block;background:#000;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;margin-left:6px;vertical-align:2px}
 .cs-resumo{border:1px solid #e6e6e6;padding:18px;position:sticky;top:84px}
+.cs-kit{margin:8px 0 0;font-size:13px;color:#555;background:#fff7e0;border:1px dashed #d9a400;padding:8px 10px;border-radius:4px}.cs-kit.ok{background:#f2faf5;border-color:#0a7a3d;color:#0a7a3d}
+.cs-kit-pd{margin:0 0 10px;font:600 13px Inter,sans-serif;background:#0b0b0b;color:#fff;padding:9px 12px;letter-spacing:.02em}
 .cs-cupom{margin-top:14px;padding-top:14px;border-top:1px solid #e6e6e6}
 .cs-cupom.on{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;background:#f2faf5;border:1px dashed #0a7a3d;padding:10px 12px;border-radius:4px;font-size:14px}
 .cs-cupom-l{display:flex;gap:8px}.cs-cupom-l input{flex:1;min-width:0;height:42px;border:1px solid #cfcfcf;padding:0 10px;font:600 14px Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em}
@@ -253,7 +256,7 @@ const renderSacola=()=>{
   const n=qtdTotal();
   dr.innerHTML=`<div class="cs-top"><h2>Sacola${n?` (${n})`:""}</h2><button class="cs-x" type="button" data-cs-fechar aria-label="Fechar sacola">×</button></div>
   <div class="cs-body">${cart.length?cart.map((i,k)=>itemHtml(i,k,true)).join(""):`<div class="cs-vazio"><p>Sua sacola está vazia.</p><button class="cs-btn out" type="button" data-cs-fechar>Ver produtos</button></div>`}</div>
-  ${cart.length?`<div class="cs-foot"><div class="cs-row t"><span>Subtotal</span><span>${brl(subtotal())}</span></div><p class="cs-note">Frete calculado no próximo passo. Pix ou cartão em até 12x.</p>
+  ${cart.length?`<div class="cs-foot">${kitInfo().desc?`<div class="cs-row"><span>Subtotal</span><span>${brl(subtotal())}</span></div><div class="cs-row" style="color:#0a7a3d"><span>Desconto kit (${kitInfo().melhor.pct}% off)</span><span>−${brl(kitInfo().desc)}</span></div>`:""}<div class="cs-row t"><span>${kitInfo().desc?"Total das peças":"Subtotal"}</span><span>${brl(subtotal()-kitInfo().desc)}</span></div>${kitNota()}<p class="cs-note">Frete calculado no próximo passo. Pix ou cartão em até 12x.</p>
   <button class="cs-btn" type="button" data-cs-ir="checkout">Finalizar compra</button><button class="cs-btn out" type="button" data-cs-fechar>Continuar comprando</button>
   ${user?`<p class="cs-note">Sacola salva na sua conta.</p>`:`<p class="cs-note"><button class="cs-link" type="button" data-cs-ir="entrar">Entre</button> para salvar a sacola no seu perfil.</p>`}</div>`:""}`;
 };
@@ -294,8 +297,30 @@ const cotarFrete=async cep=>{
 let cupom=st.get("cria_cupom",null),cupomMsg="",cupomCarregando=false;
 // link de influenciador: ?cupom=CODIGO já deixa o cupom aplicado
 try{const q=new URLSearchParams(location.search).get("cupom");if(q){cupom={codigo:q.trim().toUpperCase(),pendente:true};st.set("cria_cupom",cupom)}}catch(e){}
-const desconto=()=>{if(!cupom||cupom.pendente)return 0;const s=subtotal();if(s<(cupom.minimo||0))return 0;
+const descCupom=()=>{if(!cupom||cupom.pendente)return 0;const s=subtotal();if(s<(cupom.minimo||0))return 0;
   const d=cupom.tipo==="percentual"?Math.round(s*cupom.valor/100):Math.min(cupom.valor,s);return Math.max(0,Math.min(d,s-100))};
+/* ---------- kits: leve mais, pague menos (peças do mesmo valor somam) ---------- */
+let KIT=null;
+const carregarKit=async()=>{try{const {data}=await sb.from("kits_config").select("ativo,faixas").eq("id",1).maybeSingle();
+  KIT=data&&data.ativo&&Array.isArray(data.faixas)&&data.faixas.length?{faixas:data.faixas.map(f=>({qtd:+f.qtd,pct:+f.pct})).filter(f=>f.qtd>1&&f.pct>0).sort((a,b)=>a.qtd-b.qtd)}:null;
+  if(KIT&&!KIT.faixas.length)KIT=null;selosKit();if(view==="sacola")renderSacola()}catch(e){}};
+const kitInfo=()=>{if(!KIT)return {desc:0};const g={};
+  cart.forEach(i=>{const p=byId(i.id);if(!p)return;const c=Math.round(p.preco*100);g[c]=(g[c]||0)+i.q});
+  let desc=0,melhor=null,prox=null;
+  Object.entries(g).forEach(([preco,n])=>{const f=KIT.faixas.filter(x=>n>=x.qtd).pop();if(f){desc+=Math.round(+preco*n*f.pct/100);if(!melhor||f.pct>melhor.pct)melhor={...f,n}}
+    const nx=KIT.faixas.find(x=>x.qtd>n);if(nx&&(!prox||nx.qtd-n<prox.faltam))prox={faltam:nx.qtd-n,pct:nx.pct}});
+  return {desc,melhor,prox}};
+const cupomVence=()=>descCupom()>0&&descCupom()>=kitInfo().desc;
+const desconto=()=>{const s=subtotal();return Math.max(0,Math.min(Math.max(descCupom(),kitInfo().desc),s-100))};
+const descRotulo=()=>cupomVence()?`Desconto (${esc(cupom.codigo)})`:`Desconto kit${kitInfo().melhor?` (${kitInfo().melhor.pct}% off)`:""}`;
+const kitNota=()=>{if(!KIT)return"";const k=kitInfo();
+  if(k.prox)return `<p class="cs-kit">Adicione mais ${k.prox.faltam} peça${k.prox.faltam>1?"s":""} do mesmo valor e ganhe <b>${k.prox.pct}% off</b>.</p>`;
+  return k.desc?`<p class="cs-kit ok">Kit aplicado: <b>${k.melhor.pct}% off</b> nas peças.</p>`:""};
+const kitTexto=()=>KIT?KIT.faixas.map(f=>`Leve ${f.qtd}: ${f.pct}% off`).join(" · "):"";
+/* selo na página do produto */
+const selosKit=()=>{document.querySelectorAll(".cs-kit-pd").forEach(x=>x.remove());if(!KIT)return;
+  document.querySelectorAll(".lj-pd .lj-modal__comprar").forEach(b=>{const d=document.createElement("div");d.className="cs-kit-pd";d.textContent=kitTexto()+" (peças do mesmo valor)";b.parentNode.insertBefore(d,b)})};
+new MutationObserver(()=>{if(KIT&&document.querySelector(".lj-pd .lj-modal__comprar")&&!document.querySelector(".cs-kit-pd"))selosKit()}).observe(document.documentElement,{childList:true,subtree:true});
 const totalCom=fr=>subtotal()-desconto()+(fr?fr.centavos:0);
 const aplicarCupom=async cod=>{
   cod=(cod||"").trim().toUpperCase();if(!cod){cupomMsg="Digite o código do cupom.";pintarFrete();return}
@@ -327,7 +352,8 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target&&e.target.i
 const resumoHtml=(frete)=>`<aside class="cs-resumo" aria-label="Resumo do pedido"><h3 style="margin:0 0 6px;font:400 20px Anton,Impact,sans-serif;text-transform:uppercase">Resumo</h3>
   ${cart.map((i,k)=>itemHtml(i,k,false)).join("")}
   <div style="display:grid;gap:6px;margin-top:12px"><div class="cs-row"><span>Subtotal</span><span>${brl(subtotal())}</span></div>
-  ${desconto()?`<div class="cs-row" style="color:#0a7a3d"><span>Desconto (${esc(cupom.codigo)})</span><span>−${brl(desconto())}</span></div>`:""}
+  ${desconto()?`<div class="cs-row" style="color:#0a7a3d"><span>${descRotulo()}</span><span>−${brl(desconto())}</span></div>`:""}
+  ${kitNota()}
   <div class="cs-row"><span>Frete</span><span>${frete?(frete.centavos?brl(frete.centavos):"Grátis"):"—"}</span></div>
   <div class="cs-row t" style="border-top:1px solid #e6e6e6;padding-top:10px;margin-top:4px"><span>Total</span><span>${brl(totalCom(frete))}</span></div></div>
   ${cupomHtml()}
@@ -412,7 +438,7 @@ const pagar=async f=>{
   st.set("cria_ultimo_cliente",{email:d.email,nome:d.nome,whatsapp:d.whatsapp});
   if(user)st.set("cria_end_"+user.id,{cep:d.cep,rua:d.rua,numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:d.cidade,uf:d.uf.toUpperCase()});
   const corpo={itens:cart.map(i=>({produto_id:i.id,tamanho:i.t,quantidade:i.q,cor:i.c||""})),cliente:{email:d.email,nome:d.nome,whatsapp:d.whatsapp,cpf:d.cpf},
-    endereco:{cep:d.cep,rua:d.rua,numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:d.cidade,uf:d.uf.toUpperCase()},frete:d.frete,pagamento:d.pag,cupom:cupom&&!cupom.pendente&&desconto()?cupom.codigo:null,
+    endereco:{cep:d.cep,rua:d.rua,numero:d.numero,complemento:d.complemento,bairro:d.bairro,cidade:d.cidade,uf:d.uf.toUpperCase()},frete:d.frete,pagamento:d.pag,cupom:cupom&&!cupom.pendente&&cupomVence()?cupom.codigo:null,
     retorno:location.origin+location.pathname};
   if(DEMO){
     await new Promise(r=>setTimeout(r,700));
