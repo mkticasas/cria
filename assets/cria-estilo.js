@@ -1,7 +1,7 @@
 /* cria. — filtro "Estilo da estampa" na página de produtos (camada sobre o bundle React) */
 (()=>{
 const EST={
-  min:{nome:"Minimalista",ids:["d1-01","d1-02","d1-03","d2-02","d2-05","d2-07","d2-08","d3-01","d3-02","d3-03","d3-04","d3-05"]},
+  min:{nome:"Minimalista",ids:["d1-01","d1-02","d1-03","d2-02","d2-05","d2-07","d2-08","d3-01","d3-02","d3-03","d3-04","d3-05","bas-01"]},
   med:{nome:"Em destaque",ids:["d1-04","d1-05","d2-01","d2-03","d2-04","d2-06"]},
   costas:{nome:"Arte nas costas",ids:["bcs-01","bcs-02","bcs-03","bcs-04","bcs-05"]}
 };
