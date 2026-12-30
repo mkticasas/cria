@@ -614,6 +614,39 @@ function msgWa(p){
   if(p.status==='entregue')return `Oi ${n}! Seu pedido #${p.numero} chegou? Conta pra gente o que achou 🖤`;
   return `Oi ${n}! Sobre o seu pedido #${p.numero} da cria.`;
 }
+/* ===== Etiqueta (Melhor Envio) ===== */
+async function etChamar(corpo){
+  const {data:{session}}=await sb.auth.getSession();
+  const r=await fetch(SB_URL+'/functions/v1/etiqueta',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify(corpo)});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erro||('HTTP '+r.status));return j;
+}
+function etBloco(p){
+  const serv=String(p.frete_servico||'');
+  if(serv==='retirada')return '<div class="mut" style="font-size:13px">Retirada na loja: não precisa de etiqueta.</div>';
+  if(!serv.startsWith('me:'))return '<div class="mut" style="font-size:13px">Pedido sem serviço do Melhor Envio salvo. Gere a etiqueta direto no Melhor Envio.</div>';
+  const gerada=p.etiqueta_status==='gerada';
+  return `<div class="linha"><span>Serviço</span><span>${esc((p.frete_tipo||'').replace(/ \(.*\)$/,''))}</span></div>
+  ${gerada?`<div class="linha"><span>Situação</span><b>Etiqueta gerada${p.etiqueta_em?' · '+dt(p.etiqueta_em):''}</b></div>`:''}
+  ${p.etiqueta_erro?`<div style="color:var(--red,#c00);font-size:13px;margin-top:6px">${esc(p.etiqueta_erro)}</div>`:''}
+  <div class="acoes" style="margin-top:10px">
+    ${!gerada&&['pago','separando'].includes(p.status)?`<button class="btn sm" data-et="gerar">Gerar etiqueta</button>`:''}
+    ${p.me_ordem_id&&gerada?`<button class="btn out sm" data-et="imprimir">Imprimir etiqueta</button>`:''}
+  </div>
+  <p class="mut" style="font-size:12px;margin:8px 0 0">${gerada?'O rastreio atualiza sozinho: quando a transportadora registrar a postagem o pedido vira "Enviado", e na entrega vira "Entregue".':'Compra a etiqueta com o saldo da carteira do Melhor Envio e abre o PDF para imprimir.'}</p>`;
+}
+function etLigar(p){
+  dr.querySelectorAll('[data-et]').forEach(b=>b.onclick=async()=>{
+    const acao=b.dataset.et;
+    if(acao==='gerar'&&!confirm(`Gerar a etiqueta do pedido #${p.numero}?\nO valor do frete sai do saldo do Melhor Envio.`))return;
+    const janela=window.open('','_blank');b.disabled=true;b.textContent=acao==='gerar'?'Gerando…':'Abrindo…';
+    try{
+      const j=await etChamar({acao,pedido_id:p.id});
+      if(j.url){if(janela)janela.location=j.url;else window.open(j.url,'_blank')}else if(janela)janela.close();
+      toast(acao==='gerar'?'Etiqueta gerada':'Etiqueta aberta');
+    }catch(e){if(janela)janela.close();toast('Etiqueta: '+e.message)}
+    const {data}=await sb.from('pedidos').select('*,itens_pedido(*)').eq('id',p.id).single();if(data)Object.assign(p,data);abrirPedido(p.id);
+  });
+}
 function abrirPedido(id){
   const p=pedidos.find(x=>x.id===id);if(!p)return;
   const e=p.endereco||{};const wa=String(p.whatsapp||'').replace(/\D/g,'');
@@ -631,6 +664,7 @@ function abrirPedido(id){
     </div>
     ${p.status==='aguardando'?`<p class="mut" style="font-size:12px;margin:10px 0 0">Pedidos sem pagamento são cancelados sozinhos depois de 24h. Use "Confirmar pagamento manual" só se o cliente pagou por fora (ex.: Pix direto).</p>`:''}
   </div>
+  ${p.pago_em&&p.status!=='cancelado'?`<div class="sec"><h4>Etiqueta de envio</h4>${etBloco(p)}</div>`:''}
   ${p.pago_em?`<div class="sec"><h4>Nota fiscal</h4>${nfBloco(p)}</div>`:''}
   <div class="sec"><h4>Peças</h4>${p.itens_pedido.map(i=>`<div class="it"><img src="${img(i.produto_id,i.cor)}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(i.nome)}</b><div class="mut" style="font-size:13px">${i.cor?`Cor <b style="color:#000">${esc(corNome(i.produto_id,i.cor))}</b> · `:''}Tamanho <b style="color:#000">${esc(i.tamanho)}</b> · ${i.quantidade}x ${brl(i.preco_centavos)}</div></div><b>${brl(i.preco_centavos*i.quantidade)}</b></div>`).join('')}
     <div style="margin-top:8px"><div class="linha"><span>Subtotal</span><span>${brl(p.subtotal_centavos)}</span></div>${p.desconto_centavos?`<div class="linha" style="color:var(--ok)"><span>Desconto · cupom ${esc(p.cupom||"")}</span><span>−${brl(p.desconto_centavos)}</span></div>`:""}<div class="linha"><span>Frete (${esc(({pac:'Econômico',sedex:'Expresso'})[p.frete_tipo]||p.frete_tipo||'—')})</span><span>${brl(p.frete_centavos)}</span></div><div class="linha t"><span>Total</span><span>${brl(p.total_centavos)}</span></div>
@@ -646,7 +680,7 @@ function abrirPedido(id){
   dr.querySelector('[data-print]').onclick=()=>imprimir(p);
   dr.querySelector('[data-copiar]').onclick=async()=>{try{await navigator.clipboard.writeText(`${p.nome}\n${end1(e)}\n${e.bairro}\n${e.cidade}/${e.uf}\nCEP ${e.cep}`);toast('Endereço copiado')}catch(_){toast('Não foi possível copiar')}};
   dr.querySelector('[data-obs]').onclick=async b=>{await salvar(p,p.status,null,$('#obs').value);toast('Observação salva')};
-  nfLigar(p);
+  nfLigar(p);etLigar(p);
 }
 async function salvar(p,status,rastreio,obs){
   const {data,error}=await sb.rpc('admin_status_pedido',{p_id:p.id,p_status:status,p_rastreio:rastreio,p_obs:obs});
