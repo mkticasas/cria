@@ -10,7 +10,7 @@
   var css='html[data-tema=escuro]{filter:invert(1) hue-rotate(180deg);background:#fff}'+
     'html[data-tema=escuro] img,html[data-tema=escuro] video,html[data-tema=escuro] picture img,html[data-tema=escuro] canvas,html[data-tema=escuro] iframe,'+
     'html[data-tema=escuro] svg image,html[data-tema=escuro] [style*="background-image"],html[data-tema=escuro] [style*="background:#"],html[data-tema=escuro] [style*="background: #"],'+
-    'html[data-tema=escuro] [style*="background-color"],html[data-tema=escuro] [data-tema-manter]{filter:invert(1) hue-rotate(180deg)}'+
+    'html[data-tema=escuro] [style*="background-color"],html[data-tema=escuro] [data-tema-manter],html[data-tema=escuro] .lj-hero__html{filter:invert(1) hue-rotate(180deg)}'+
     'html[data-tema=escuro] img img,html[data-tema=escuro] [style*="background-image"] img{filter:none}'+
     '.cria-tema-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;padding:0;font:inherit}'+
     '.cria-tema-btn svg{width:18px;height:18px}'+
