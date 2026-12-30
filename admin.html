@@ -425,11 +425,19 @@ async function telaNota(){
       <label>NCM padrão<input name="ncm_padrao" value="${esc(cfg.ncm_padrao)}" inputmode="numeric"></label>
       <label>CFOP dentro de SP<input name="cfop_dentro" value="${esc(cfg.cfop_dentro)}" inputmode="numeric"></label>
       <label>CFOP outros estados<input name="cfop_fora" value="${esc(cfg.cfop_fora)}" inputmode="numeric"></label>
-      <label>CSOSN (Simples Nacional)<input name="csosn" value="${esc(cfg.csosn)}" inputmode="numeric"></label>
+      <label>Regime tributário (igual ao da Notaas)<select name="crt"><option value="1" ${cfg.crt==1?'selected':''}>Simples Nacional (CRT 1)</option><option value="3" ${cfg.crt==3?'selected':''}>Regime Normal (CRT 3)</option></select></label>
+      <label data-simples>CSOSN (Simples Nacional)<input name="csosn" value="${esc(cfg.csosn)}" inputmode="numeric"></label>
+      <label data-normal>CST do ICMS<input name="cst_icms" value="${esc(cfg.cst_icms)}" inputmode="numeric"></label>
+      <label data-normal>Alíquota ICMS dentro de SP (%)<input name="aliq_icms" type="number" step="0.01" value="${cfg.aliq_icms}"></label>
+      <label data-normal>CST do PIS<input name="cst_pis" value="${esc(cfg.cst_pis)}" inputmode="numeric"></label>
+      <label data-normal>Alíquota PIS (%)<input name="aliq_pis" type="number" step="0.01" value="${cfg.aliq_pis}"></label>
+      <label data-normal>CST da COFINS<input name="cst_cofins" value="${esc(cfg.cst_cofins)}" inputmode="numeric"></label>
+      <label data-normal>Alíquota COFINS (%)<input name="aliq_cofins" type="number" step="0.01" value="${cfg.aliq_cofins}"></label>
       <label>Origem da mercadoria<select name="origem">${[[0,'0 · Nacional'],[1,'1 · Importação direta'],[2,'2 · Estrangeira (mercado interno)']].map(([v,t])=>`<option value="${v}" ${cfg.origem==v?'selected':''}>${t}</option>`).join('')}</select></label>
     </div>
     <label style="margin-top:12px">Observação na nota (opcional)<input name="obs" value="${esc(cfg.obs||'')}" placeholder="Ex.: Documento emitido por ME optante pelo Simples Nacional"></label>
-    <p class="mut" style="font-size:12px;margin:8px 0">NCM, CFOP e CSOSN são definidos pelo contador. Deixe em <b>Homologação</b> até a primeira nota de teste sair certa.</p>
+    <p class="mut" style="font-size:12px;margin:8px 0" data-normal>No Regime Normal, vendas para fora de SP saem com ICMS interestadual (12% Sul/Sudeste, 7% demais) e DIFAL calculado sozinho.</p>
+    <p class="mut" style="font-size:12px;margin:8px 0">NCM, CFOP, regime e impostos são definidos pelo contador. Deixe em <b>Homologação</b> até a primeira nota de teste sair certa.</p>
     <button class="btn">Salvar configuração</button>
   </form>
   <div class="sec" style="max-width:720px"><h4>Webhook da Notaas</h4><p class="mut" style="font-size:13px;margin:0 0 6px">Cadastre este endereço na Notaas (eventos nfe.issued, nfe.error, nfe.cancelled):</p>
@@ -437,10 +445,12 @@ async function telaNota(){
   <div class="sec" style="max-width:720px"><h4>NCM por produto</h4><p class="mut" style="font-size:13px;margin:0 0 8px">Em branco usa o NCM padrão.</p>
     ${(prods||[]).map(x=>`<div class="linha" style="gap:10px;align-items:center"><span>${esc(x.nome)} <span class="mut">· ${esc(x.categoria||'')}</span></span><input data-ncm="${esc(x.id)}" value="${esc(x.ncm||'')}" placeholder="${esc(cfg.ncm_padrao)}" inputmode="numeric" style="max-width:130px"></div>`).join('')}
     <button class="btn out sm" id="nf-ncm" style="margin-top:10px">Salvar NCMs</button></div>`;
+  const regime=()=>{const n=$('#nf-cfg').crt.value==='3';document.querySelectorAll('[data-normal]').forEach(x=>x.style.display=n?'':'none');document.querySelectorAll('[data-simples]').forEach(x=>x.style.display=n?'none':'')};
+  $('#nf-cfg').crt.onchange=regime;regime();
   $('#nf-whc').onclick=async()=>{try{await navigator.clipboard.writeText(wh);toast('Copiado')}catch(_){}};
   $('#nf-teste').onclick=async e=>{e.target.disabled=true;try{const r=await nfChamar({acao:'teste'});toast(r.chave_ok?'Conexão com a Notaas OK':'A Notaas recusou a chave (HTTP '+r.http+')')}catch(err){toast('Falhou: '+err.message)}e.target.disabled=false};
   $('#nf-cfg').onsubmit=async e=>{e.preventDefault();const f=e.target;
-    const reg={ativo:f.ativo.checked,ambiente:+f.ambiente.value,serie:+f.serie.value||1,natureza:f.natureza.value.trim()||'Venda de mercadoria',ncm_padrao:f.ncm_padrao.value.replace(/\D/g,''),cfop_dentro:f.cfop_dentro.value.replace(/\D/g,''),cfop_fora:f.cfop_fora.value.replace(/\D/g,''),csosn:f.csosn.value.replace(/\D/g,''),origem:+f.origem.value,obs:f.obs.value.trim()||null,atualizado_em:new Date().toISOString()};
+    const reg={ativo:f.ativo.checked,ambiente:+f.ambiente.value,serie:+f.serie.value||1,natureza:f.natureza.value.trim()||'Venda de mercadoria',ncm_padrao:f.ncm_padrao.value.replace(/\D/g,''),cfop_dentro:f.cfop_dentro.value.replace(/\D/g,''),cfop_fora:f.cfop_fora.value.replace(/\D/g,''),csosn:f.csosn.value.replace(/\D/g,''),crt:+f.crt.value,cst_icms:f.cst_icms.value.replace(/\D/g,'')||'00',aliq_icms:+f.aliq_icms.value||0,cst_pis:f.cst_pis.value.replace(/\D/g,'')||'01',aliq_pis:+f.aliq_pis.value||0,cst_cofins:f.cst_cofins.value.replace(/\D/g,'')||'01',aliq_cofins:+f.aliq_cofins.value||0,origem:+f.origem.value,obs:f.obs.value.trim()||null,atualizado_em:new Date().toISOString()};
     if(reg.ncm_padrao.length!==8){toast('NCM padrão precisa ter 8 dígitos');return}
     if(reg.ativo&&reg.ambiente===1&&!confirm('Ligar a emissão automática em PRODUÇÃO? As notas passam a ter valor fiscal.'))return;
     const {error}=await sb.from('config_fiscal').update(reg).eq('id',1);toast(error?'Erro: '+error.message:'Configuração salva')};
