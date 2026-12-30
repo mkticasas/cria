@@ -204,6 +204,7 @@ $('#f-login').addEventListener('submit',async e=>{
     b.disabled=true;
     const {data,error}=await sb.auth.signUp({email:f.email.value.trim(),password:f.senha.value,options:{emailRedirectTo:location.href.split('#')[0]}});
     b.disabled=false;
+    if(error&&/rate|seconds/i.test(error.message)){esperarReenvio(error.message);return}
     if(error){$('#login-err').textContent=/registered|exists/i.test(error.message)?'Esse e-mail já tem senha. Use "Já tenho senha".':error.message;return}
     $('#login-err').className='ok';
     $('#login-err').textContent=data.session?'Senha criada. Peça para liberarem seu acesso ao painel e entre de novo.':'Senha criada. Abra o e-mail de confirmação que enviamos e clique no link. Depois peça para liberarem seu acesso ao painel.';
@@ -988,10 +989,16 @@ function ligarTempoReal(){
 function telaNovaSenha(){$('#v-login').classList.remove('hide');$('#v-app').classList.add('hide');$('#f-login').classList.add('hide');$('#f-nova').classList.remove('hide');$('#f-nova').senha.focus()}
 sb.auth.getSession().then(({data})=>{if(recuperando&&data.session)telaNovaSenha();else entrar(data.session)});
 sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT')entrar(null);if(ev==='PASSWORD_RECOVERY')setTimeout(telaNovaSenha,0)});
+/* espera do "Esqueci a senha": o Supabase só deixa pedir outro link depois de ~60 s */
+let reenvioTimer=null;
+function esperarReenvio(msg){const e=$('#login-err'),b=$('#esqueci');clearInterval(reenvioTimer);
+  let t=Number((String(msg).match(/(\d+)\s*second/i)||[])[1])||60;e.className='err';b.disabled=true;b.style.opacity='.45';b.style.pointerEvents='none';
+  const pinta=()=>{e.textContent=`Aguarde ${t}s e tente de novo.`};pinta();
+  reenvioTimer=setInterval(()=>{t--;if(t<=0){clearInterval(reenvioTimer);b.disabled=false;b.style.opacity='';b.style.pointerEvents='';e.className='ok';e.textContent='Pronto, pode tocar em "Esqueci a senha" de novo.';return}pinta()},1000)}
 $('#esqueci').onclick=async()=>{const f=$('#f-login'),em=f.email.value.trim(),e=$('#login-err');e.className='err';
   if(!/^\S+@\S+\.\S+$/.test(em)){e.textContent='Digite seu e-mail acima e toque de novo em "Esqueci a senha".';f.email.focus();return}
   const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.href.split('#')[0]});
-  if(error){e.textContent=/rate|seconds/i.test(error.message)?'Aguarde um minuto e tente de novo.':error.message;return}
+  if(error){if(/rate|seconds/i.test(error.message))esperarReenvio(error.message);else e.textContent=error.message;return}
   e.className='ok';e.textContent='Se esse e-mail tiver acesso, enviamos um link para criar uma nova senha. Confira também o spam.'};
 $('#f-nova').addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target,e=$('#nova-err');e.textContent='';
   if(f.senha.value.length<8){e.textContent='Use pelo menos 8 caracteres.';return}
